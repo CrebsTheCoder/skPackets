@@ -3,7 +3,7 @@ package org.crebs.skpackets.elements.team;
 import me.tofaa.entitylib.EntityLib;
 import me.tofaa.entitylib.wrapper.WrapperPlayer;
 
-import org.bukkit.Bukkit;
+import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.crebs.skpackets.SkPackets;
@@ -27,7 +27,7 @@ public final class TeamEntityEntry {
         if (entity instanceof Number number) {
             double value = number.doubleValue();
             if (value != number.intValue()) {
-                throw new IllegalArgumentException("Entity ID must be a 32-bit integer.");
+                throw new IllegalArgumentException("Use a 32-bit integer for the entity ID");
             }
             int id = number.intValue();
             var nativeEntity =
@@ -39,20 +39,17 @@ public final class TeamEntityEntry {
             if (fake != null) {
                 return resolve(fake);
             }
-            for (var world : Bukkit.getWorlds()) {
-                for (Entity real : world.getEntities()) {
-                    if (real.getEntityId() == id) {
-                        return resolve(real);
-                    }
-                }
+            Entity real = SpigotConversionUtil.getEntityById(null, id);
+            if (real != null) {
+                return resolve(real);
             }
             throw new IllegalArgumentException(
                     "Unknown entity ID "
                             + id
-                            + ". Use a spawned entity or a packet entity; teams need its UUID or"
+                            + ". Use a spawned entity or packet entity. Teams need its UUID or"
                             + " player name.");
         }
         throw new IllegalArgumentException(
-                "Expected an entity ID, packet entity, fake entity or Bukkit entity.");
+                "Use an entity ID, packet entity, fake entity or Bukkit entity");
     }
 }

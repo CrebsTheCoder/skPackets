@@ -23,6 +23,7 @@ package org.crebs.skpackets.api.util;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -66,20 +67,19 @@ public class DebugUtil {
             return;
         }
 
-        String indent = INDENT_STEP.repeat(depth);
-        Class<?> currentClass = obj.getClass();
-
-        try {
-            for (Method method : GETTERS.get(currentClass)) {
-                processValue(cleanFieldName(method.getName()), method.invoke(obj), depth, output);
+        for (Method method : GETTERS.get(obj.getClass())) {
+            String name = cleanFieldName(method.getName());
+            Object value;
+            try {
+                value = method.invoke(obj);
+            } catch (IllegalAccessException | InvocationTargetException failure) {
+                Throwable cause = failure instanceof InvocationTargetException invocation
+                        ? invocation.getCause() : failure;
+                output.append(INDENT_STEP.repeat(depth)).append(name)
+                        .append(": [Couldn't read field: ").append(cause).append("]\n");
+                continue;
             }
-        } catch (Exception e) {
-            output.append(indent)
-                    .append("[Reflection Error: ")
-                    .append(e.getClass().getSimpleName())
-                    .append(" - ")
-                    .append(e.getMessage())
-                    .append("]\n");
+            processValue(name, value, depth, output);
         }
     }
 
@@ -110,64 +110,52 @@ public class DebugUtil {
                 }
             }
         } else if (value instanceof Iterable<?> || value.getClass().isArray()) {
-            List<Object> list = new ArrayList<>();
+            appendList(fieldName, value, depth, output);
+        } else if (depth < MAX_DEPTH && !isSimpleValue(value)) {
+            output.append(indent).append(fieldName).append(":\n");
+            appendFields(value, depth + 1, output);
+        } else {
+            output.append(indent).append(fieldName).append(": ")
+                    .append(valueToString(value)).append('\n');
+        }
+    }
+
+    private static void appendList(String name, Object value, int depth, StringBuilder output) {
+        List<?> list;
+        if (value instanceof List<?> values) {
+            list = values;
+        } else {
+            List<Object> entries = new ArrayList<>();
             if (value instanceof Iterable<?> iterable) {
-                iterable.forEach(list::add);
+                iterable.forEach(entries::add);
             } else {
                 int length = Array.getLength(value);
                 for (int i = 0; i < length; i++) {
-                    list.add(Array.get(value, i));
+                    entries.add(Array.get(value, i));
                 }
             }
+            list = entries;
+        }
 
-            boolean isMetadataList = list.stream().anyMatch(EntityData.class::isInstance);
-
-            if (isMetadataList) {
-                output.append(indent).append(fieldName).append(":\n");
-                for (Object item : list) {
-                    output.append(indent).append(INDENT_STEP);
-                    appendMetadataEntry(item, output);
-                }
-            } else {
-                if (list.isEmpty()) {
-                    output.append(indent).append(fieldName).append(": <empty list>\n");
-                } else if (depth >= MAX_DEPTH || list.stream().allMatch(DebugUtil::isSimpleValue)) {
-                    String listContent =
-                            list.stream()
-                                    .map(DebugUtil::valueToString)
-                                    .collect(Collectors.joining(", "));
-                    output.append(indent)
-                            .append(fieldName)
-                            .append(": [")
-                            .append(listContent)
-                            .append("]\n");
-                } else {
-                    output.append(indent).append(fieldName).append(":\n");
-                    for (int i = 0; i < list.size(); i++) {
-                        processValue("- " + i, list.get(i), depth + 1, output);
-                    }
-                }
+        String indent = INDENT_STEP.repeat(depth);
+        output.append(indent).append(name).append(':');
+        if (list.isEmpty()) {
+            output.append(" <empty list>\n");
+        } else if (list.stream().anyMatch(EntityData.class::isInstance)) {
+            output.append('\n');
+            for (Object item : list) {
+                output.append(indent).append(INDENT_STEP);
+                appendMetadataEntry(item, output);
             }
-
-        } else if (!isSimpleValue(value)) {
-
-            if (depth < MAX_DEPTH) {
-                output.append(indent).append(fieldName).append(":\n");
-                appendFields(value, depth + 1, output);
-            } else {
-                output.append(indent)
-                        .append(fieldName)
-                        .append(": ")
-                        .append(valueToString(value))
-                        .append("\n");
-            }
-
+        } else if (depth >= MAX_DEPTH || list.stream().allMatch(DebugUtil::isSimpleValue)) {
+            output.append(" [").append(list.stream().map(DebugUtil::valueToString)
+                    .collect(Collectors.joining(", "))).append("]\n");
         } else {
-            output.append(indent)
-                    .append(fieldName)
-                    .append(": ")
-                    .append(valueToString(value))
-                    .append("\n");
+            output.append('\n');
+            int index = 0;
+            for (Object item : list) {
+                processValue("- " + index++, item, depth + 1, output);
+            }
         }
     }
 
@@ -244,12 +232,12 @@ public class DebugUtil {
 
     private static void appendMetadataEntry(Object data, StringBuilder builder) {
         if (data == null) {
-            builder.append("<none> metadata entry\n");
+            builder.append("<empty metadata entry>\n");
             return;
         }
 
         if (!(data instanceof EntityData<?> metadata)) {
-            builder.append("Unparsable Data: ").append(data).append("\n");
+            builder.append("Unknown metadata entry: ").append(data).append("\n");
             return;
         }
 

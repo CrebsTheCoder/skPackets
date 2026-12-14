@@ -150,7 +150,7 @@ class SimpleEffectsTest {
             effect.execute(null);
             verify(manager).reset(player, 4);
             verifyNoMoreInteractions(manager);
-            skript.verify(() -> Skript.error("Fake inventory slots require nonnegative whole numbers."), times(5));
+            skript.verify(() -> Skript.error("Use a whole slot number of 0 or higher"), times(5));
             EffFakeInventorySlot clear = new EffFakeInventorySlot();
             init(clear, 2, false, values(player));
             clear.execute(null);
@@ -215,7 +215,7 @@ class SimpleEffectsTest {
             init(effect, 2, false, values(mock(Entity.class), mock(LivingEntity.class)), values(mock(Player.class)));
             effect.execute(null);
             verifyNoInteractions(manager);
-            skript.verify(() -> Skript.error("Displayed equipment requires a living entity with equipment."), times(2));
+            skript.verify(() -> Skript.error("Use a living entity that has equipment"), times(2));
         }
     }
 
@@ -263,9 +263,9 @@ class SimpleEffectsTest {
             init(effect, 0, false, values(target), values(state), values(viewer, viewer));
             effect.execute(null);
             if (state) {
-                glow.verify(() -> GlowingEntityManager.addGlowingReceivers(37, Set.of(uuid)));
+                glow.verify(() -> GlowingEntityManager.addGlowingReceivers(target, Set.of(uuid)));
             } else {
-                glow.verify(() -> GlowingEntityManager.removeGlowingReceivers(37, Set.of(uuid)));
+                glow.verify(() -> GlowingEntityManager.removeGlowingReceivers(target, Set.of(uuid)));
             }
 
             glow.verifyNoMoreInteractions();
@@ -285,7 +285,7 @@ class SimpleEffectsTest {
             EffGlow effect = new EffGlow();
             init(effect, 0, false, values(target), values(true), null);
             effect.execute(null);
-            glow.verify(() -> GlowingEntityManager.addGlowingReceivers(37, Set.of(uuid)));
+            glow.verify(() -> GlowingEntityManager.addGlowingReceivers(target, Set.of(uuid)));
             init(effect, 0, false, values(target), values(), null);
             effect.execute(null);
             glow.verifyNoMoreInteractions();

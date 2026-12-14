@@ -7,7 +7,9 @@ import org.crebs.skpackets.api.entity.PacketEntityManager;
 import org.crebs.skpackets.api.simple.FakeBlockManager;
 import org.crebs.skpackets.api.simple.FakeEquipmentManager;
 import org.crebs.skpackets.api.simple.FakeInventoryManager;
+import org.crebs.skpackets.api.simple.PlayerSkinRefresh;
 import org.crebs.skpackets.api.team.PacketTeamManager;
+import org.crebs.skpackets.api.update.UpdateChecker;
 import org.crebs.skpackets.elements.ElementCounts;
 import org.crebs.skpackets.elements.ElementRuntime;
 import org.crebs.skpackets.elements.entity.EntityModule;
@@ -16,10 +18,19 @@ import org.crebs.skpackets.elements.simple.SimpleModule;
 import org.crebs.skpackets.elements.team.TeamModule;
 
 public final class SkPackets extends JavaPlugin {
+    private static final int BSTATS_PLUGIN_ID = 35259;
     private static SkPackets instance;
-    private org.crebs.skpackets.api.simple.PlayerSkinRefresh skinRefresh;
+
+    private final PacketTeamManager packetTeams = new PacketTeamManager();
+    private PacketEntityManager packetEntities;
+    private FakeBlockManager fakeBlocks;
     private FakeInventoryManager fakeInventory;
     private FakeEquipmentManager fakeEquipment;
+    private PlayerSkinRefresh skinRefresh;
+    private ElementRuntime elementRuntime;
+    private Registration registration;
+    private UpdateChecker updateChecker;
+    private Metrics metrics;
 
     public FakeEquipmentManager getFakeEquipment() {
         return fakeEquipment;
@@ -29,23 +40,13 @@ public final class SkPackets extends JavaPlugin {
         return fakeInventory;
     }
 
-    private PacketEntityManager packetEntities;
-    private FakeBlockManager fakeBlocks;
-
     public FakeBlockManager getFakeBlocks() {
         return fakeBlocks;
     }
 
-    private final PacketTeamManager packetTeams = new PacketTeamManager();
-
     public PacketTeamManager getPacketTeams() {
         return packetTeams;
     }
-
-    private ElementRuntime elementRuntime;
-    private Registration registration;
-    private org.crebs.skpackets.api.update.UpdateChecker updateChecker;
-    private Metrics metrics;
 
     public static SkPackets getInstance() {
         if (instance == null) {
@@ -67,23 +68,13 @@ public final class SkPackets extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        try {
-            Class.forName("net.kyori.adventure.util.Buildable");
-        } catch (ClassNotFoundException exception) {
-            getLogger()
-                    .severe(
-                            "PacketEvents 2.14 requires Adventure 4. This server is incompatible; Adventure 5"
-                                    + " servers are not supported yet.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
         packetEntities = new PacketEntityManager(this);
         instance = this;
         getServer().getPluginManager().registerEvents(packetTeams, this);
         elementRuntime = new ElementRuntime(this);
         fakeBlocks = new FakeBlockManager(this);
         fakeInventory = new FakeInventoryManager(this);
-        skinRefresh = new org.crebs.skpackets.api.simple.PlayerSkinRefresh(this);
+        skinRefresh = new PlayerSkinRefresh(this);
         fakeEquipment = new FakeEquipmentManager(this);
         registration = new Registration(getName(), true);
         registration.getAddon().loadModules(
@@ -95,9 +86,9 @@ public final class SkPackets extends JavaPlugin {
         ElementCounts.log(registration, getServer().getConsoleSender());
         saveDefaultConfig();
         if (getConfig().getBoolean("bstats", true)) {
-            metrics = new Metrics(this, 35259);
+            metrics = new Metrics(this, BSTATS_PLUGIN_ID);
         }
-        updateChecker = new org.crebs.skpackets.api.update.UpdateChecker(this);
+        updateChecker = new UpdateChecker(this);
         updateChecker.start();
     }
 

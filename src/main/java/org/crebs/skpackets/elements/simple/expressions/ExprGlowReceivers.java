@@ -127,13 +127,11 @@ public class ExprGlowReceivers extends PropertyExpression<Entity, Player> {
             if (entity == null) {
                 continue;
             }
-            int entityId = entity.getEntityId();
-
             switch (mode) {
-                case SET -> GlowingEntityManager.setGlowingReceivers(entityId, receivers);
-                case ADD -> GlowingEntityManager.addGlowingReceivers(entityId, receivers);
-                case REMOVE -> GlowingEntityManager.removeGlowingReceivers(entityId, receivers);
-                case RESET, REMOVE_ALL -> GlowingEntityManager.clearGlowingReceivers(entityId);
+                case SET -> GlowingEntityManager.setGlowingReceivers(entity, receivers);
+                case ADD -> GlowingEntityManager.addGlowingReceivers(entity, receivers);
+                case REMOVE -> GlowingEntityManager.removeGlowingReceivers(entity, receivers);
+                case RESET, REMOVE_ALL -> GlowingEntityManager.clearGlowingReceivers(entity);
             }
         }
     }

@@ -26,11 +26,9 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 
 import org.bukkit.Bukkit;
-import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.crebs.skpackets.api.entity.metadata.EntityMeta;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,52 +45,42 @@ public class GlowingEntityManager {
         glowingMap.clear();
     }
 
-    private static @Nullable Entity getById(Integer id) {
-        return Bukkit.getWorlds().stream()
-                .map(World::getEntities)
-                .flatMap(Collection::stream)
-                .filter(entity -> entity.getEntityId() == id)
-                .findAny()
-                .orElse(null);
+    public static void setGlowingReceivers(int glowingEntityId, List<UUID> glowingReceivers) {
+        setGlowingReceivers(glowingEntityId, SpigotConversionUtil.getEntityById(null, glowingEntityId), glowingReceivers);
     }
 
-    public static void setGlowingReceivers(int glowingEntityId, List<UUID> glowingReceivers) {
+    public static void setGlowingReceivers(Entity entity, List<UUID> glowingReceivers) {
+        setGlowingReceivers(entity.getEntityId(), entity, glowingReceivers);
+    }
+
+    private static void setGlowingReceivers(int glowingEntityId, Entity glowingEntity, List<UUID> glowingReceivers) {
         if (glowingReceivers == null) {
             return;
         }
-        Entity glowingEntity = getById(glowingEntityId);
         if (glowingEntity == null) {
             glowingMap.remove(glowingEntityId);
             return;
         }
 
-        Set<UUID> oldReceivers = glowingMap.get(glowingEntityId);
-        Set<UUID> toRemove = new HashSet<>();
-        if (oldReceivers != null) {
-            toRemove.addAll(oldReceivers);
-            glowingReceivers.forEach(toRemove::remove);
-        }
-
-        Set<UUID> newReceivers = new HashSet<>(glowingReceivers);
-        if (oldReceivers != null) {
-            oldReceivers.forEach(newReceivers::remove);
-        }
-
         if (glowingReceivers.isEmpty()) {
-            glowingMap.remove(glowingEntityId);
-        } else {
-            Set<UUID> receivers = ConcurrentHashMap.newKeySet();
-            receivers.addAll(glowingReceivers);
-            glowingMap.put(glowingEntityId, receivers);
+            clearGlowingReceivers(glowingEntityId, glowingEntity);
+            return;
         }
 
-        if (!toRemove.isEmpty()) {
-            sendGlowPacket(glowingEntity, toRemove, false);
+        Set<UUID> receivers = ConcurrentHashMap.newKeySet(glowingReceivers.size());
+        receivers.addAll(glowingReceivers);
+        Set<UUID> old = glowingMap.put(glowingEntityId, receivers);
+        if (old == null) {
+            sendGlowPacket(glowingEntity, receivers, true);
+            return;
         }
 
-        if (!newReceivers.isEmpty()) {
-            sendGlowPacket(glowingEntity, newReceivers, true);
-        }
+        Set<UUID> removed = new HashSet<>(old);
+        removed.removeAll(receivers);
+        Set<UUID> added = new HashSet<>(receivers);
+        added.removeAll(old);
+        sendGlowPacket(glowingEntity, removed, false);
+        sendGlowPacket(glowingEntity, added, true);
     }
 
     public static void setGlowingReceivers(int glowingEntity, UUID glowingReceiver) {
@@ -100,7 +88,14 @@ public class GlowingEntityManager {
     }
 
     public static void addGlowingReceivers(int glowingEntityId, Collection<UUID> playersToAdd) {
-        Entity glowingEntity = getById(glowingEntityId);
+        addGlowingReceivers(glowingEntityId, SpigotConversionUtil.getEntityById(null, glowingEntityId), playersToAdd);
+    }
+
+    public static void addGlowingReceivers(Entity entity, Collection<UUID> playersToAdd) {
+        addGlowingReceivers(entity.getEntityId(), entity, playersToAdd);
+    }
+
+    private static void addGlowingReceivers(int glowingEntityId, Entity glowingEntity, Collection<UUID> playersToAdd) {
         if (glowingEntity == null || playersToAdd == null || playersToAdd.isEmpty()) {
             return;
         }
@@ -124,7 +119,14 @@ public class GlowingEntityManager {
     }
 
     public static void removeGlowingReceivers(int glowingEntityId, Collection<UUID> playersToRemove) {
-        Entity glowingEntity = getById(glowingEntityId);
+        removeGlowingReceivers(glowingEntityId, SpigotConversionUtil.getEntityById(null, glowingEntityId), playersToRemove);
+    }
+
+    public static void removeGlowingReceivers(Entity entity, Collection<UUID> playersToRemove) {
+        removeGlowingReceivers(entity.getEntityId(), entity, playersToRemove);
+    }
+
+    private static void removeGlowingReceivers(int glowingEntityId, Entity glowingEntity, Collection<UUID> playersToRemove) {
         if (playersToRemove == null || playersToRemove.isEmpty()) {
             return;
         }
@@ -153,7 +155,14 @@ public class GlowingEntityManager {
     }
 
     public static void clearGlowingReceivers(int glowingEntityId) {
-        Entity glowingEntity = getById(glowingEntityId);
+        clearGlowingReceivers(glowingEntityId, SpigotConversionUtil.getEntityById(null, glowingEntityId));
+    }
+
+    public static void clearGlowingReceivers(Entity entity) {
+        clearGlowingReceivers(entity.getEntityId(), entity);
+    }
+
+    private static void clearGlowingReceivers(int glowingEntityId, Entity glowingEntity) {
         Set<UUID> oldReceivers = glowingMap.remove(glowingEntityId);
 
         if (glowingEntity != null && oldReceivers != null) {
@@ -195,7 +204,7 @@ public class GlowingEntityManager {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void sendGlowPacket(
             Entity glowingEntity, Collection<UUID> receivers, boolean shouldGlow) {
-        if (glowingEntity == null || receivers == null || receivers.isEmpty()) {
+        if (glowingEntity == null || receivers.isEmpty()) {
             return;
         }
 

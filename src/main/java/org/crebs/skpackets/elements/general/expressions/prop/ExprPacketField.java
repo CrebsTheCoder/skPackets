@@ -51,7 +51,7 @@ public class ExprPacketField extends PropertyExpression<PacketWrapper, Object> {
     public static void register(Registration reg) {
         String description = "Gets or sets a field's value from a packet by its name.\n\n"
                 + FieldSchema.describe(PacketFieldRegistry.INSTANCE.getAllSchemas(),
-                type -> new org.crebs.skpackets.elements.general.Types.PacketTypeParser().toString(type, 0));
+                type -> new org.crebs.skpackets.elements.general.Types.PacketTypeParser().toString(type, 0), false);
 
         reg.newPropertyExpression(
                         ExprPacketField.class,
@@ -93,7 +93,7 @@ public class ExprPacketField extends PropertyExpression<PacketWrapper, Object> {
                 .filter(Objects::nonNull)
                 .toList();
         if (accessors.isEmpty()) {
-            Skript.error("The packet field '" + fieldName + "' is not registered or does not exist. Consider checking your spelling.");
+            Skript.error("Unknown packet field: " + fieldName);
             return false;
         }
         returnType = valueType(accessors.getFirst());
@@ -135,7 +135,7 @@ public class ExprPacketField extends PropertyExpression<PacketWrapper, Object> {
     @Override
     public Class<?>[] acceptChange(Changer.ChangeMode mode) {
         if (accessors.stream().noneMatch(accessor -> accessor.setter() != null)) {
-            Skript.error("Cannot set " + fieldName + " because it is a read-only field.");
+            Skript.error(fieldName + " is read-only");
             return null;
         }
         if (mode != Changer.ChangeMode.SET) {
@@ -144,13 +144,13 @@ public class ExprPacketField extends PropertyExpression<PacketWrapper, Object> {
         PacketSendOrReceiveParserData data = getParser().getData(PacketSendOrReceiveParserData.class);
         if (getParser().isCurrentEvent(PacketSendOrReceiveEvent.class)) {
             if (data.getProcessType() != EvtPacketSendOrReceive.ProcessType.NETTY) {
-                Skript.error("You can't alter packets in a "
+                Skript.error("Can't change packets in a "
                         + (data.getProcessType() == null ? "unknown" : data.getProcessType().toString().toLowerCase(Locale.ENGLISH))
-                        + " processed event, the packets have already been processed at that point. Use a netty processed event instead.");
+                        + " processed event. Use a netty processed event instead.");
                 return null;
             }
             if (data.getPriority() == PacketListenerPriority.MONITOR) {
-                Skript.error("You can't alter packets when using the \"monitor\" listening priority.");
+                Skript.error("Can't change packets at \"monitor\" priority");
                 return null;
             }
         }

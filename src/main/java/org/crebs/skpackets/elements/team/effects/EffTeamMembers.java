@@ -77,7 +77,7 @@ public final class EffTeamMembers extends Effect {
         PacketWrapper value = team.getSingle(event);
         if (value == null) return;
         if (!(value instanceof PacketTeam packetTeam)) {
-            Skript.error("Use a team made with 'a new fake team' or 'a new packet team'.");
+            Skript.error("Make the team with 'a new fake team' or 'a new packet team'");
             return;
         }
         var manager = SkPackets.getInstance().getPacketTeams();
@@ -87,7 +87,7 @@ public final class EffTeamMembers extends Effect {
                         member instanceof String text ? text : TeamEntityEntry.resolve(member);
                 if (entry.isEmpty() || entry.length() > 40) {
                     throw new IllegalArgumentException(
-                            "Team entries must contain 1 to 40 characters.");
+                            "Use 1 to 40 characters for each team entry");
                 }
                 if (remove) manager.remove(entry, packetTeam);
                 else manager.assign(entry, packetTeam);

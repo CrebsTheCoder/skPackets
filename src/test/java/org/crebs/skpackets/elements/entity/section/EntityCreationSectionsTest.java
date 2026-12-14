@@ -106,7 +106,7 @@ class EntityCreationSectionsTest {
             var expression = new SecExprNewFakeEntity();
             Expression<?>[] inputs = new Expression<?>[0];
             assertFalse(expression.init(inputs, 1, Kleenean.FALSE, new ParseResult("", inputs), null, null));
-            logging.verify(() -> Skript.error(contains("requires a section")));
+            logging.verify(() -> Skript.error(contains("Add a section with entity, viewers and location")));
         }
     }
 

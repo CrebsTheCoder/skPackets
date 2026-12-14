@@ -29,9 +29,12 @@ import com.google.common.cache.CacheBuilder;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.crebs.skpackets.SkPackets;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 import java.util.UUID;
 
 public class SkinManager {
@@ -51,13 +54,24 @@ public class SkinManager {
 
         if (playerName == null || playerName.isBlank()) return null;
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (player.getName().equalsIgnoreCase(playerName)) {
-                return getPlayer(player);
+        OnlineSkin online;
+        if (Bukkit.isPrimaryThread()) {
+            online = findOnlineSkin(playerName);
+        } else {
+            try {
+                online = Bukkit.getScheduler().callSyncMethod(SkPackets.getInstance(),
+                        () -> findOnlineSkin(playerName)).get();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (ExecutionException exception) {
+                throw new IllegalStateException("Couldn't read the online player's skin", exception.getCause());
             }
         }
+        if (online != null) return online.skin();
 
-        Skin skin = skinCache.getIfPresent(playerName);
+        String cacheKey = playerName.toLowerCase(Locale.ROOT);
+        Skin skin = skinCache.getIfPresent(cacheKey);
         if (skin != null) {
             return skin;
         }
@@ -68,8 +82,15 @@ public class SkinManager {
         if (properties == null || properties.isEmpty()) return null;
 
         skin = new Skin(properties);
-        skinCache.put(playerName, skin);
+        skinCache.put(cacheKey, skin);
 
         return skin;
     }
+    private static OnlineSkin findOnlineSkin(String name) {
+        // match the whole name, but let Bukkit ignore case
+        Player player = Bukkit.getPlayerExact(name);
+        return player == null ? null : new OnlineSkin(getPlayer(player));
+    }
+
+    private record OnlineSkin(@org.jetbrains.annotations.Nullable Skin skin) {}
 }

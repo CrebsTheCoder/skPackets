@@ -60,8 +60,8 @@ public final class FakeBlockManager extends PacketListenerAbstract
 
     private void checkThread() {
         if (!Bukkit.isPrimaryThread())
-            throw new IllegalStateException("Fake blocks must be managed on the server thread.");
-        if (closed) throw new IllegalStateException("Fake block manager is closed.");
+            throw new IllegalStateException("Change fake blocks on the server thread");
+        if (closed) throw new IllegalStateException("Fake block manager is closed");
     }
 
     public void show(Player viewer, Location location, BlockData data, boolean persistent) {
@@ -116,7 +116,7 @@ public final class FakeBlockManager extends PacketListenerAbstract
         location.checkFinite();
         if (location.getBlockY() < world.getMinHeight()
                 || location.getBlockY() >= world.getMaxHeight())
-            throw new IllegalArgumentException("Fake block is outside the world height.");
+            throw new IllegalArgumentException("Fake block is outside the world's height");
     }
 
     public void reset(Player viewer, Location location) {
@@ -280,6 +280,8 @@ public final class FakeBlockManager extends PacketListenerAbstract
         scheduleDrain();
     }
 
+    private static final int MAX_REFRESHES_PER_TICK = 64;
+
     private void scheduleDrain() {
         if (!closed && drainScheduled.compareAndSet(false, true))
             Bukkit.getScheduler().runTask(plugin, this::drain);
@@ -287,7 +289,7 @@ public final class FakeBlockManager extends PacketListenerAbstract
 
     private void drain() {
         try {
-            for (int i = 0; i < 64 && !closed; i++) {
+            for (int i = 0; i < MAX_REFRESHES_PER_TICK && !closed; i++) {
                 Refresh refresh = refreshes.poll();
                 if (refresh == null) break;
                 pending.remove(refresh);

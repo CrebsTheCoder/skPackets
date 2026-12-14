@@ -66,11 +66,7 @@ public abstract class FieldPropertyExpression<T> extends PropertyExpression<T, O
         }
 
         if (!isValidField) {
-            Skript.error(
-                    "The " + fieldKind() + " field '"
-                            + fieldName
-                            + "' is not registered or does not exist. Consider checking your"
-                            + " spelling.");
+            Skript.error("Unknown " + fieldKind() + " field: " + fieldName);
             return false;
         }
 
@@ -95,10 +91,7 @@ public abstract class FieldPropertyExpression<T> extends PropertyExpression<T, O
             return null;
         }
         if (this.fieldAccessor.setter() == null) {
-            Skript.error(
-                    "Cannot set "
-                            + this.fieldAccessor.name()
-                            + " because it is a read-only field.");
+            Skript.error(this.fieldAccessor.name() + " is read-only");
             return null;
         }
 

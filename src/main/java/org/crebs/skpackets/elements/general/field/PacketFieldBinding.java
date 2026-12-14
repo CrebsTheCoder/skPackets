@@ -2,6 +2,7 @@ package org.crebs.skpackets.elements.general.field;
 
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClientEncryptionResponse;
 import org.crebs.skpackets.api.general.packet.PacketAccessManager;
 import org.crebs.skpackets.api.util.field.BaseFieldRegistry;
 import org.crebs.skpackets.api.util.field.ConstructionContext;
@@ -38,6 +39,11 @@ record PacketFieldBinding(
         names.add(rule.name().isEmpty() ? PacketReflection.fieldName(argument.name()) : rule.name());
         names.add(PacketReflection.fieldName(property));
         if (getter != null) names.add(PacketReflection.fieldName(getter.getName().replaceFirst("^(get|is|has)", "")));
+        if (wrapper == WrapperLoginClientEncryptionResponse.class) {
+            // PacketEvents 2.15 renamed these, but they're still the same bytes
+            if (argument.name().equals("keyBytes")) names.add("encrypted shared secret");
+            if (argument.name().equals("signatureBytes")) names.add("encrypted verify token");
+        }
         String name = names.removeFirst();
         boolean optional = argument.nullable() || PacketArguments.raw(argument.type()) == Optional.class || rule.defaultValue() != null;
         return new PacketFieldBinding(name, List.copyOf(names), argument.type(), optional, argument.nullable(), reader(getter), writer(setter), rule);

@@ -97,7 +97,7 @@ public final class EffFakeEquipment extends Effect {
         Player[] receivers = viewers.getArray(event);
         for (Entity target : targets.getArray(event)) {
             if (!(target instanceof LivingEntity living) || living.getEquipment() == null) {
-                Skript.error("Displayed equipment requires a living entity with equipment.");
+                Skript.error("Use a living entity that has equipment");
                 continue;
             }
             for (Player viewer : receivers) {

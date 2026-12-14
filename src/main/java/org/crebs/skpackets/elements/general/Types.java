@@ -352,7 +352,7 @@ public class Types {
 
                                 if (values == null || values.length == 0) {
                                     throw new StreamCorruptedException(
-                                            "Skin properties cannot be empty");
+                                            "Skin properties can't be empty");
                                 }
 
                                 List<TextureProperty> properties = new ArrayList<>();

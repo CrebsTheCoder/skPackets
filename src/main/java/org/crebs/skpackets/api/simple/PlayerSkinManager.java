@@ -91,8 +91,9 @@ public class PlayerSkinManager {
 
         Map<UUID, DisplayedSkin> targetMap =
                 skinMap.computeIfAbsent(target.getUniqueId(), k -> new ConcurrentHashMap<>());
-        for (Player Viewer : viewers) {
-            targetMap.put(Viewer.getUniqueId(), new DisplayedSkin(skin, persistent));
+        DisplayedSkin displayed = new DisplayedSkin(skin, persistent);
+        for (Player viewer : viewers) {
+            targetMap.put(viewer.getUniqueId(), displayed);
         }
 
         updateSkin(target, viewers);
@@ -110,7 +111,7 @@ public class PlayerSkinManager {
 
     private static @Nullable DisplayedSkin getDisplayedSkin(UUID targetId, UUID viewerId) {
         Map<UUID, DisplayedSkin> viewers = skinMap.get(targetId);
-        DisplayedSkin override = viewers == null ? null : viewers.get(viewerId);
+        DisplayedSkin override = viewers == null || viewerId == null ? null : viewers.get(viewerId);
         return override != null ? override : globalSkinMap.get(targetId);
     }
 

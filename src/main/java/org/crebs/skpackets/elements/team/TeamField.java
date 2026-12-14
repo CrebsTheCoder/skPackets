@@ -66,7 +66,7 @@ public enum TeamField {
 
     private static void validateName(String name) {
         if (name == null || name.isEmpty() || name.length() > 16) {
-            throw new IllegalArgumentException("Team name must contain 1 to 16 characters.");
+            throw new IllegalArgumentException("Use 1 to 16 characters for the team name");
         }
     }
 
@@ -135,7 +135,7 @@ public enum TeamField {
             for (String entry : entries) {
                 if (entry == null || entry.isEmpty() || entry.length() > 40) {
                     throw new IllegalArgumentException(
-                            "Team entries must contain 1 to 40 characters (player names or entity"
+                            "Use 1 to 40 characters for each team entry (player names or entity"
                                     + " UUIDs).");
                 }
             }
@@ -150,7 +150,7 @@ public enum TeamField {
             case COLOR -> {
                 if (!(value instanceof Color color))
                     throw new IllegalArgumentException(
-                            "Team color requires a Skript color, such as red, without quotes.");
+                            "Use a Skript color like red, without quotes");
                 NamedTextColor named =
                         color instanceof SkriptColor predefined
                                 ? NamedTextColor.NAMES.value(
@@ -159,7 +159,7 @@ public enum TeamField {
                                         TextColor.color(
                                                 color.getRed(), color.getGreen(), color.getBlue()));
                 if (named == null) {
-                    throw new IllegalArgumentException("The team color must be a named Minecraft color.");
+                    throw new IllegalArgumentException("Use a named Minecraft color for the team");
                 }
                 info.setColor(named);
             }

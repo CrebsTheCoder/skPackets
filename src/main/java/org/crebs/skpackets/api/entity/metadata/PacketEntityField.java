@@ -230,7 +230,7 @@ public enum PacketEntityField {
         if (!supports(entity)) {
             throw new IllegalArgumentException(
                     aliases.getFirst()
-                            + " is not available for "
+                            + " isn't available for "
                             + entity.getEntityType().getName());
         }
     }
@@ -306,7 +306,7 @@ public enum PacketEntityField {
     private static Component textComponent(Object value) {
         if (value instanceof Component component) return component;
         if (value instanceof String text) return Component.text(text);
-        throw new IllegalArgumentException("Text metadata requires String or Component");
+        throw new IllegalArgumentException("Text metadata needs a String or Component");
     }
 
     public void reset(WrapperEntity entity) {
@@ -324,11 +324,11 @@ public enum PacketEntityField {
                 (kind == Kind.TEXT || kind == Kind.OPTIONAL_TEXT) && value instanceof Component;
         if (!valueType.isInstance(value) && !component) {
             throw new IllegalArgumentException(
-                    aliases.getFirst() + " requires " + valueType.getSimpleName());
+                    aliases.getFirst() + " needs " + valueType.getSimpleName());
         }
         if (flag != null) {
             if (!(value instanceof Boolean enabled)) {
-                throw new IllegalArgumentException(aliases.getFirst() + " requires Boolean");
+                throw new IllegalArgumentException(aliases.getFirst() + " needs Boolean");
             }
             entity.setFlag(flag, enabled);
             return;
@@ -363,7 +363,7 @@ public enum PacketEntityField {
                         Quaternionf q = (Quaternionf) value;
                         if (!q.isFinite() || q.lengthSquared() == 0) {
                             throw new IllegalArgumentException(
-                                    "Rotation must be a finite nonzero quaternion");
+                                    "Use a finite quaternion that isn't zero");
                         }
                         Quaternionf normalized = new Quaternionf(q).normalize();
                         yield new Quaternion4f(
@@ -377,7 +377,7 @@ public enum PacketEntityField {
                         String alignment = ((String) value).toLowerCase(Locale.ROOT);
                         if (!List.of("left", "right", "center").contains(alignment)) {
                             throw new IllegalArgumentException(
-                                    "Alignment must be left, right or center");
+                                    "Use left, right or center for alignment");
                         }
                         boolean notify = entity.isNotifyingChanges();
                         entity.setNotifyAboutChanges(false);
@@ -477,7 +477,7 @@ public enum PacketEntityField {
                 || number != Math.rint(number)
                 || number < Integer.MIN_VALUE
                 || number > max) {
-            throw new IllegalArgumentException(aliases.getFirst() + " requires a 32-bit integer");
+            throw new IllegalArgumentException(aliases.getFirst() + " needs a 32-bit integer");
         }
         int result = (int) value.longValue();
         if (this == TELEPORT_DURATION && (result < 0 || result > 59)) {
@@ -485,7 +485,7 @@ public enum PacketEntityField {
         }
         if ((this == FROZEN_TIME || this == TRANSFORM_DURATION || this == LINE_WIDTH)
                 && result < 0) {
-            throw new IllegalArgumentException(aliases.getFirst() + " cannot be negative");
+            throw new IllegalArgumentException(aliases.getFirst() + " can't be negative");
         }
         if (this == BRIGHTNESS && result != -1 && (result < 0 || (result & ~0xF000F0) != 0)) {
             throw new IllegalArgumentException(
@@ -498,7 +498,7 @@ public enum PacketEntityField {
     private static float finiteFloat(Number value) {
         float number = value.floatValue();
         if (!Float.isFinite(number)) {
-            throw new IllegalArgumentException("Value must be a finite number");
+            throw new IllegalArgumentException("Use a finite number");
         }
         return number;
     }

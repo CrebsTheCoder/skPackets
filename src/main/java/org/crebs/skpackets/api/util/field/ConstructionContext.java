@@ -48,7 +48,7 @@ public class ConstructionContext<K, BaseType> {
         T field = getOptional(fieldName, clazz);
         if (field == null) {
             throw new IllegalStateException(
-                    "Required field '" + fieldName + "' was not provided for type " + key);
+                    "Missing field '" + fieldName + "' for " + key);
         }
         return field;
     }
@@ -83,9 +83,9 @@ public class ConstructionContext<K, BaseType> {
 
         if (accessorFound == null) {
             throw new IllegalArgumentException(
-                    "Attempted to look up field '"
+                    "Unknown field '"
                             + fieldName
-                            + "', but it is not defined in this schema.");
+                            + "' in this schema");
         }
         return accessorFound;
     }

@@ -72,7 +72,7 @@ final class PacketValueDiscovery {
                         : ((Method) selected).invoke(null, args);
             } catch (ReflectiveOperationException exception) {
                 Throwable cause = exception instanceof InvocationTargetException invocation ? invocation.getCause() : exception;
-                throw new IllegalArgumentException("Cannot build " + PacketValueTypes.label(selected.getDeclaringClass()) + ": " + cause.getMessage(), cause);
+                throw new IllegalArgumentException("Couldn't build " + PacketValueTypes.label(selected.getDeclaringClass()) + ": " + cause.getMessage(), cause);
             }
         });
     }
@@ -80,7 +80,7 @@ final class PacketValueDiscovery {
     private static boolean nullable(Executable executable, int index) {
         Class<?> owner = executable.getDeclaringClass();
         try (var stream = owner.getResourceAsStream("/" + owner.getName().replace('.', '/') + ".class")) {
-            if (stream == null) throw new IllegalStateException("Cannot read " + owner.getName());
+            if (stream == null) throw new IllegalStateException("Couldn't read " + owner.getName());
             var node = new org.objectweb.asm.tree.ClassNode();
             new org.objectweb.asm.ClassReader(stream).accept(node, org.objectweb.asm.ClassReader.SKIP_CODE
                     | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
@@ -92,7 +92,7 @@ final class PacketValueDiscovery {
                 return PacketConstructor.nullable(method, index);
             return false;
         } catch (java.io.IOException exception) {
-            throw new IllegalStateException("Cannot read " + owner.getName(), exception);
+            throw new IllegalStateException("Couldn't read " + owner.getName(), exception);
         }
     }
 

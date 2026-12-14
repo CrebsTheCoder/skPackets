@@ -48,10 +48,10 @@ Create client-side entities, send packets, and change what individual players se
 | :--- | :--- | :--- |
 | Paper | **1.21.11+** | Required |
 | Skript | **2.17.0+** | Required |
-| PacketEvents | **2.14.0+** | Required |
+| PacketEvents | **2.15.1+** | Required |
 | [SkBee](https://modrinth.com/plugin/skbee/versions) | **3.26.0+** | Optional; enables the NBT Compound hook |
 
-Minecraft 1.21.11 and newer versions supported by the required dependencies are supported. Java 21 or newer is required; use the Java version required by your Paper version.
+Paper 1.21.11 runs on Java 21 or newer. Paper 26.4 requires Java 25 and a Skript build with [26.4 support](https://github.com/SkriptLang/Skript/pull/8991).
 
 ---
 

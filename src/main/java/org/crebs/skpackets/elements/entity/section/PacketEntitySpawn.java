@@ -70,8 +70,8 @@ final class PacketEntitySpawn {
         this.persistent = persistent;
         if (node == null) {
             return error(
-                    "A new packet entity requires a section with entity, viewers and location"
-                            + " entries.");
+                    "Add a section with entity, viewers and location"
+                            + " entries for the new packet entity");
         }
         var entries = ENTRIES.validate(node);
         if (entries == null) {
@@ -136,7 +136,7 @@ final class PacketEntitySpawn {
         }
         EntityData<?> data = type.getSingle(event);
         if (data == null) {
-            Skript.error("The packet entity's entity entry evaluated to no entity type.");
+            Skript.error("The packet entity's 'entity' entry is empty");
             return null;
         }
         EntityType entityType =
@@ -146,7 +146,7 @@ final class PacketEntitySpawn {
                         .orElse(null);
         if (entityType == null) {
             Skript.error(
-                    "This packet entity requires a concrete entity type, such as zombie or pig.");
+                    "Use a specific entity type like zombie or pig");
             return null;
         }
         var texture = skin == null ? null : skin.getSingle(event);
@@ -154,12 +154,12 @@ final class PacketEntitySpawn {
         if (entityType == EntityType.PLAYER
                 && (texture == null || name == null || !name.matches("[A-Za-z0-9_]{1,16}"))) {
             Skript.error(
-                    "Player entities require a skin and a username of 1 to 16 letters, numbers or"
+                    "Player entities need a skin and a username with 1 to 16 letters, numbers or"
                             + " underscores.");
             return null;
         }
         if (entityType != EntityType.PLAYER && (skin != null || username != null)) {
-            Skript.error("skin and username are only available for player entities.");
+            Skript.error("Only player entities can use skin and username");
             return null;
         }
         try {

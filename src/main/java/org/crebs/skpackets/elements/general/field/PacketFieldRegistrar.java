@@ -1,5 +1,6 @@
 package org.crebs.skpackets.elements.general.field;
 
+import org.crebs.skpackets.api.general.packet.PacketAccessManager;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
@@ -30,7 +31,7 @@ public final class PacketFieldRegistrar implements FieldRegistrar {
 
     private static <T extends PacketWrapper<?>> void register(PacketTypeCommon type, Class<T> wrapper) {
         PacketConstructor constructor = PacketConstructor.find(wrapper);
-        List<Method> methods = PacketReflection.methods(wrapper);
+        List<Method> methods = PacketAccessManager.methods(wrapper);
         var builder = PacketFieldRegistry.INSTANCE.builder(type, wrapper);
         Map<String, PacketFieldBinding> parameters = new LinkedHashMap<>();
         Set<String> names = new HashSet<>();

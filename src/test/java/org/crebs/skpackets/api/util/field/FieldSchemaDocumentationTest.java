@@ -11,16 +11,41 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FieldSchemaDocumentationTest {
+    @Test void generatedPacketDocumentationStaysCompact() throws Exception {
+        org.crebs.skpackets.support.PacketEventsTestBootstrap.initialize();
+        try (var bukkit = org.mockito.Mockito.mockStatic(org.bukkit.Bukkit.class)) {
+            bukkit.when(org.bukkit.Bukkit::getPluginManager)
+                    .thenReturn(org.mockito.Mockito.mock(org.bukkit.plugin.PluginManager.class));
+            org.crebs.skpackets.elements.general.field.PacketFieldRegistry.INSTANCE.registerAll();
+        }
+        String docs = FieldSchema.describe(
+                org.crebs.skpackets.elements.general.field.PacketFieldRegistry.INSTANCE.getAllSchemas(),
+                type -> new org.crebs.skpackets.elements.general.Types.PacketTypeParser().toString(type, 0));
+        int bytes = docs.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        System.out.println("Packet documentation bytes: " + bytes);
+        java.nio.file.Files.writeString(java.nio.file.Path.of("build/packet-documentation.md"), docs);
+        assertTrue(bytes < 350_000, "Packet documentation is too large: " + bytes);
+    }
+
     @Test
     void packetHeadingsContainCollapsibleFieldLists() {
         FieldSchema<String, Object> schema = new FieldSchema<>("clientbound example packet",
                 List.of(field("id", Number.class, false, ignored -> 1)), null);
         String docs = FieldSchema.describe(List.of(schema), Function.identity());
         assertEquals("### Available Packets and their fields\n\n"
+                + "Examples show required fields and one nested builder. Set placeholder variables using the field types. Match the recipient's protocol and connection state.\n\n"
                 + "* **clientbound example packet** fields:\n\n"
                 + "  <details>\n  <summary>View fields</summary>\n\n"
                 + "  - `id: number` (required)\n\n"
-                + "  </details>\n\n", docs);
+                + "  </details>\n\n"
+                + "  <details>\n  <summary>View example</summary>\n\n"
+                + "  ```skript\n"
+                + "  set {_packet} to a new clientbound example packet:\n"
+                + "      id: {_id} # number\n"
+                + "  ```\n\n  </details>\n\n", docs);
+        String fieldsOnly = FieldSchema.describe(List.of(schema), Function.identity(), false);
+        assertTrue(fieldsOnly.contains("View fields"));
+        assertFalse(fieldsOnly.contains("View example"));
     }
 
     @Test
@@ -102,8 +127,11 @@ class FieldSchemaDocumentationTest {
         assertTrue(docs.contains("`profile: packet user profile` (required)"));
         assertTrue(docs.contains("`uuid: uuid` (required)"));
         assertTrue(docs.contains("`latency: number` (optional: default: 0)"));
-        assertTrue(docs.contains("```skript"));
-        assertTrue(docs.contains("first:"));
+        assertFalse(docs.contains("```skript"));
+        String example = new FieldSchema<>("example", List.of(accessor), null).getExample("clientbound example packet");
+        assertTrue(example.contains("entries:\n        first:\n            profile:\n"));
+        assertTrue(example.contains("uuid: {_uuid} # uuid"));
+        assertFalse(example.contains("latency:"));
     }
     @Test void alternativeBuildersDocumentRequirementsSeparately() {
         var accessor = field("dimension", org.crebs.skpackets.elements.general.field.PacketValue.class, false, null)
@@ -134,6 +162,36 @@ class FieldSchemaDocumentationTest {
         String docs = new FieldSchema<>("attributes", List.of(accessor), null).getReadableFields();
         assertTrue(docs.contains("optional: default: empty list"));
         assertFalse(docs.contains("modifiers: {_modifiers}"));
+    }
+
+    @Test void recipeExampleExpandsNestedAlternativeAndListEntries() {
+        var accessor = field("recipe display", org.crebs.skpackets.elements.general.field.PacketValue.class, false, null)
+                .withNativeType(com.github.retrooper.packetevents.protocol.recipe.display.RecipeDisplay.class);
+        String example = new FieldSchema<>("recipe", List.of(accessor), null).getExample("clientbound example packet");
+        assertTrue(example.contains("recipe display:\n        shaped:\n"));
+        assertTrue(example.contains("ingredients:\n                first:\n                    empty: true"));
+        assertFalse(example.contains("{_recipe_display}"));
+    }
+
+    @Test void chatExampleUsesModernFormatInsteadOfLegacy() {
+        var accessor = field("message", org.crebs.skpackets.elements.general.field.PacketValue.class, false, null)
+                .withNativeType(com.github.retrooper.packetevents.protocol.chat.message.ChatMessage.class);
+        String example = new FieldSchema<>("chat", List.of(accessor), null).getExample("clientbound chat message packet");
+        assertTrue(example.contains("message:\n        v1 21 5:\n"));
+        assertTrue(example.contains("chat formatting:"));
+        assertFalse(example.contains("legacy:"));
+    }
+
+    @Test void exampleTypesAreInlineWithShortPlaceholders() {
+        var schema = new FieldSchema<>("example", List.of(
+                field("vector", Vector.class, false, null),
+                field("y rot", Number.class, false, null),
+                field("on ground", Boolean.class, false, null)), null);
+        String example = schema.getExample("clientbound example packet");
+        assertTrue(example.contains("vector: {_vec} # vector"));
+        assertTrue(example.contains("y rot: {_y_rot} # number"));
+        assertTrue(example.contains("on ground: {_on_ground} # boolean"));
+        assertFalse(example.lines().anyMatch(line -> line.stripLeading().startsWith("#")));
     }
 
     private static <T> FieldAccessor<Object, T> field(String name, Class<T> type, boolean optional,

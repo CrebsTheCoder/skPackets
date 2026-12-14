@@ -20,8 +20,6 @@
  */
 package org.crebs.skpackets.api.general;
 
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.protocol.player.User;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -31,14 +29,15 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.crebs.skpackets.SkPackets;
 import org.crebs.skpackets.api.entity.Skin;
+import org.crebs.skpackets.api.entity.SkinManager;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerSkinRegistry implements Listener {
 
-    private static final Map<UUID, Skin> skins = new HashMap<>();
+    private static final Map<UUID, Skin> skins = new ConcurrentHashMap<>();
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -52,13 +51,9 @@ public class PlayerSkinRegistry implements Listener {
     }
 
     private void cacheSkin(Player player) {
-        User user = PacketEvents.getAPI().getPlayerManager().getUser(player);
-        if (user == null
-                || user.getProfile().getTextureProperties().isEmpty()) {
-            return;
-        }
-
-        skins.put(player.getUniqueId(), new Skin(user.getProfile().getTextureProperties()));
+        if (!player.isOnline()) return;
+        Skin skin = SkinManager.getPlayer(player);
+        if (skin != null) skins.put(player.getUniqueId(), skin);
     }
 
     @EventHandler

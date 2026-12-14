@@ -130,6 +130,9 @@ class ExprPacketFieldParserTest {
                     new ParseResult("set packet field parser mixed array of {_target} to packet field parser mixed array of {_source}", new Expression[0])));
             assignment.executeAssignment(event);
             assertArrayEquals(new Number[]{3, 4}, target.get());
+        } finally {
+            PacketFieldRegistry.INSTANCE.getAllSchemas().removeIf(schema ->
+                    schema.type() == sourceType || schema.type() == targetType || schema.type() == scalarType);
         }
     }
 

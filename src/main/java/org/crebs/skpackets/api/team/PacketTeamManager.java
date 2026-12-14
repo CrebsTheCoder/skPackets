@@ -33,11 +33,7 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
     public synchronized void assign(String entry, PacketTeam team) {
         for (PacketTeam previous : teams) {
             if (previous != team) {
-                if (previous.getPlayers().contains(entry)) {
-                    var remaining = new LinkedHashSet<>(previous.getPlayers());
-                    remaining.remove(entry);
-                    previous.setPlayers(remaining);
-                }
+                remove(entry, previous);
             }
         }
         if (team != null) {
@@ -49,8 +45,11 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
     }
 
     public synchronized void remove(String entry, PacketTeam team) {
-        var remaining = new LinkedHashSet<>(team.getPlayers());
-        if (remaining.remove(entry)) team.setPlayers(remaining);
+        var players = team.getPlayers();
+        if (!players.contains(entry)) return;
+        var remaining = new LinkedHashSet<>(players);
+        remaining.remove(entry);
+        team.setPlayers(remaining);
     }
 
     public synchronized void send(

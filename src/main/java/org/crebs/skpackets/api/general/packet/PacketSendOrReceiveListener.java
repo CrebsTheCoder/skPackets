@@ -22,6 +22,9 @@ package org.crebs.skpackets.api.general.packet;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.*;
+import com.github.retrooper.packetevents.netty.buffer.ByteBufHelper;
+import com.github.retrooper.packetevents.netty.buffer.UnpooledByteBufAllocationHelper;
+import com.github.retrooper.packetevents.protocol.ConnectionState;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 
@@ -134,48 +137,120 @@ public class PacketSendOrReceiveListener implements PacketListener {
             return;
         }
 
-        PacketWrapper<?> wrapper = getWrapper(type, event);
-        if (wrapper == null) {
-            return;
-        }
-
+        PacketWrapper<?> nettyWrapper = null;
+        boolean scheduled = sync || async;
+        Object originalBuffer = scheduled ? event.getByteBuf() : null;
+        int payloadStart = scheduled ? ByteBufHelper.readerIndex(originalBuffer) : 0;
         if (netty) {
+            nettyWrapper = getWrapper(type, event);
+            if (nettyWrapper == null) return;
             if (priority != PacketListenerPriority.MONITOR) {
                 event.markForReEncode(true);
             }
-            PacketSendOrReceiveEvent.NettyPacketEvent nettyEvent =
-                    new PacketSendOrReceiveEvent.NettyPacketEvent(event, wrapper, priority);
-            Bukkit.getPluginManager().callEvent(nettyEvent);
+            Bukkit.getPluginManager().callEvent(
+                    new PacketSendOrReceiveEvent.NettyPacketEvent(event, nettyWrapper, priority));
+        }
 
-            if (nettyEvent.isCancelled()) {
-                event.setCancelled(true);
+        if (!scheduled) return;
+
+        PacketWrapper<?> edited = event.getLastUsedWrapper();
+        if (edited == null) edited = nettyWrapper;
+        byte[] payload = edited == null
+                ? copyPayload(originalBuffer, payloadStart) : encodePayload(edited);
+
+        // decode here while the connection's registries still match
+        // scripts can keep the packet after the event, so each gets its own heap buffer
+        var syncEvent = sync ? scheduledEvent(event, priority, async ? payload.clone() : payload, false) : null;
+        var asyncEvent = async ? scheduledEvent(event, priority, payload, true) : null;
+        if (syncEvent == null && asyncEvent == null) return;
+
+        var scheduler = Bukkit.getScheduler();
+        var plugin = SkPackets.getInstance();
+        if (syncEvent != null) {
+            scheduler.runTask(plugin, () -> Bukkit.getPluginManager().callEvent(syncEvent));
+        }
+        if (asyncEvent != null) {
+            scheduler.runTaskAsynchronously(plugin, () -> Bukkit.getPluginManager().callEvent(asyncEvent));
+        }
+    }
+
+    private static byte[] encodePayload(PacketWrapper<?> wrapper) {
+        Object buffer = UnpooledByteBufAllocationHelper.buffer();
+        Object original = wrapper.getBuffer();
+        try {
+            // the original bytes don't include Netty edits yet
+            wrapper.setBuffer(buffer);
+            wrapper.write();
+            return ByteBufHelper.copyBytes(buffer);
+        } finally {
+            wrapper.setBuffer(original);
+            ByteBufHelper.release(buffer);
+        }
+    }
+
+    private static byte[] copyPayload(Object buffer, int start) {
+        byte[] payload = new byte[ByteBufHelper.writerIndex(buffer) - start];
+        ByteBufHelper.getBytes(buffer, start, payload);
+        return payload;
+    }
+
+    private static PacketSendOrReceiveEvent scheduledEvent(ProtocolPacketEvent original,
+            PacketListenerPriority priority, byte[] payload, boolean async) {
+        Object buffer = UnpooledByteBufAllocationHelper.wrappedBuffer(payload);
+        boolean delivered = false;
+        try {
+            ProtocolPacketEvent snapshot = snapshotEvent(original, buffer);
+            snapshot.setCancelled(original.isCancelled());
+            snapshot.markForReEncode(original.needsReEncode());
+            PacketWrapper<?> wrapper = getWrapper(original.getPacketType(), snapshot);
+            if (wrapper == null) return null;
+            if (wrapper.getBuffer() != buffer) {
+                throw new IllegalStateException("Packet factory didn't decode the snapshot for "
+                        + original.getPacketType());
             }
+            ByteBufHelper.readerIndex(buffer, 0);
+            delivered = true;
+            return async
+                    ? new PacketSendOrReceiveEvent.AsyncPacketEvent(snapshot, wrapper, priority)
+                    : new PacketSendOrReceiveEvent.SyncPacketEvent(snapshot, wrapper, priority);
+        } finally {
+            if (!delivered) ByteBufHelper.release(buffer);
         }
+    }
 
-        if (sync) {
-            PacketSendOrReceiveEvent.SyncPacketEvent syncEvent =
-                    new PacketSendOrReceiveEvent.SyncPacketEvent(event, wrapper, priority);
-            Bukkit.getScheduler()
-                    .runTask(
-                            SkPackets.getInstance(),
-                            () -> Bukkit.getPluginManager().callEvent(syncEvent));
-        }
+    private static ProtocolPacketEvent snapshotEvent(ProtocolPacketEvent event, Object buffer) {
+        var state = event.getConnectionState();
+        boolean translation = event.isAutoProtocolTranslation();
+        // these constructors keep the original packet ID without looking it up again
+        if (event instanceof PacketSendEvent) {
+            return new PacketSendEvent(event.getPacketId(), event.getPacketType(), event.getServerVersion(),
+                    event.getChannel(), event.getUser(), event.getPlayer(), buffer) {
+                @Override public ConnectionState getConnectionState() {
+                    return state;
+                }
 
-        if (async) {
-            PacketSendOrReceiveEvent.AsyncPacketEvent asyncEvent =
-                    new PacketSendOrReceiveEvent.AsyncPacketEvent(event, wrapper, priority);
-            Bukkit.getScheduler()
-                    .runTaskAsynchronously(
-                            SkPackets.getInstance(),
-                            () -> Bukkit.getPluginManager().callEvent(asyncEvent));
+                @Override public boolean isAutoProtocolTranslation() {
+                    return translation;
+                }
+            };
         }
+        return new PacketReceiveEvent(event.getPacketId(), event.getPacketType(), event.getServerVersion(),
+                event.getChannel(), event.getUser(), event.getPlayer(), buffer) {
+            @Override public ConnectionState getConnectionState() {
+                return state;
+            }
+
+            @Override public boolean isAutoProtocolTranslation() {
+                return translation;
+            }
+        };
     }
 
     private static PacketWrapper<?> getWrapper(PacketTypeCommon type, ProtocolPacketEvent event) {
         try {
             return PacketAccessManager.wrap(type, event);
         } catch (RuntimeException exception) {
-            throw new IllegalStateException("Couldn't create packet for: " + type, exception);
+            throw new IllegalStateException("Couldn't read packet: " + type, exception);
         }
     }
 

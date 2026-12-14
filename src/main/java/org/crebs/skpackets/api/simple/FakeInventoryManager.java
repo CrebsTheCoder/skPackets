@@ -41,6 +41,10 @@ public final class FakeInventoryManager extends PacketListenerAbstract
 
     private final Map<UUID, Window> containers = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> playerStates = new ConcurrentHashMap<>();
+    private static final int PLAYER_WINDOW = 0;
+    private static final int DIRECT_INVENTORY_WINDOW = -2;
+    private static final int PLAYER_WINDOW_SLOTS = 46;
+
     private final Set<UUID> modified = new HashSet<>();
 
     public FakeInventoryManager(JavaPlugin plugin) {
@@ -60,7 +64,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
         if (id == null) return;
         if (event.getPacketType() == PacketType.Play.Server.SET_PLAYER_INVENTORY) {
             var packet = new WrapperPlayServerSetPlayerInventory(event);
-            var values = overrides.get(new Key(id, 0));
+            var values = overrides.get(new Key(id, PLAYER_WINDOW));
             var item = values == null ? null : values.get(playerRawSlot(packet.getSlot()));
             if (item != null) {
                 packet.setStack(item.copy());
@@ -80,7 +84,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
                 packet.setItems(items);
                 event.markForReEncode(true);
             }
-            if (packet.getWindowId() == 0) playerStates.put(id, packet.getStateId());
+            if (packet.getWindowId() == PLAYER_WINDOW) playerStates.put(id, packet.getStateId());
             else if (packet.getWindowId() > 0)
                 containers.put(
                         id,
@@ -92,19 +96,19 @@ public final class FakeInventoryManager extends PacketListenerAbstract
             var packet = new WrapperPlayServerSetSlot(event);
             var replacements =
                     overrides.get(
-                            new Key(id, packet.getWindowId() == -2 ? 0 : packet.getWindowId()));
+                            new Key(id, packet.getWindowId() == DIRECT_INVENTORY_WINDOW ? PLAYER_WINDOW : packet.getWindowId()));
             var replacement =
                     replacements == null
                             ? null
                             : replacements.get(
-                                    packet.getWindowId() == -2
+                                    packet.getWindowId() == DIRECT_INVENTORY_WINDOW
                                             ? playerRawSlot(packet.getSlot())
                                             : packet.getSlot());
             if (replacement != null) {
                 packet.setItem(replacement.copy());
                 event.markForReEncode(true);
             }
-            if (packet.getWindowId() == 0) playerStates.put(id, packet.getStateId());
+            if (packet.getWindowId() == PLAYER_WINDOW) playerStates.put(id, packet.getStateId());
             else
                 containers.computeIfPresent(
                         id,
@@ -118,14 +122,14 @@ public final class FakeInventoryManager extends PacketListenerAbstract
     private Window window(Player player) {
         if (!Bukkit.isPrimaryThread())
             throw new IllegalStateException(
-                    "Fake inventory slots must be changed on the server thread.");
+                    "Change fake inventory slots on the server thread");
         if (player.getOpenInventory().getType() == InventoryType.CRAFTING
                 || player.getOpenInventory().getType() == InventoryType.CREATIVE)
-            return new Window(0, playerStates.getOrDefault(player.getUniqueId(), 0), 46);
+            return new Window(PLAYER_WINDOW, playerStates.getOrDefault(player.getUniqueId(), 0), PLAYER_WINDOW_SLOTS);
         Window window = containers.get(player.getUniqueId());
         if (window == null)
             throw new IllegalArgumentException(
-                    "The open inventory is not synchronized yet. Wait one tick after opening it.");
+                    "Inventory isn't ready yet. Wait a tick after opening it.");
         return window;
     }
 
@@ -133,9 +137,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
         if (!player.isOnline()) return;
         Window window = window(player);
         validateSlot(slot, window.slots());
-        var encoded =
-                SpigotConversionUtil.fromBukkitItemStack(
-                        item == null ? new ItemStack(Material.AIR) : item.clone());
+        var encoded = encode(item);
         Key key = new Key(player.getUniqueId(), window.id());
         overrides.compute(
                 key,
@@ -151,7 +153,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
                     else values.remove(slot);
                     return values.isEmpty() ? null : Map.copyOf(values);
                 });
-        send(player, window, slot, item);
+        send(player, window, slot, encoded);
         modified.add(player.getUniqueId());
     }
 
@@ -164,32 +166,29 @@ public final class FakeInventoryManager extends PacketListenerAbstract
             values.remove(slot);
             return values.isEmpty() ? null : Map.copyOf(values);
         });
-        send(player, window, slot, player.getOpenInventory().getItem(slot));
+        send(player, window, slot, encode(player.getOpenInventory().getItem(slot)));
     }
 
     public static void validateSlot(int slot, int count) {
         if (slot < 0 || slot >= count)
             throw new IllegalArgumentException(
-                    "Inventory slot must be between 0 and " + (count - 1) + ".");
+                    "Use an inventory slot from 0 to " + (count - 1) + ".");
     }
 
-    private void send(Player player, Window window, int slot, ItemStack item) {
-        PacketEvents.getAPI()
-                .getPlayerManager()
-                .sendPacketSilently(
-                        player,
-                        new WrapperPlayServerSetSlot(
-                                window.id(),
-                                window.state(),
-                                slot,
-                                SpigotConversionUtil.fromBukkitItemStack(
-                                        item == null ? new ItemStack(Material.AIR) : item)));
+    private static com.github.retrooper.packetevents.protocol.item.ItemStack encode(ItemStack item) {
+        return SpigotConversionUtil.fromBukkitItemStack(item == null ? new ItemStack(Material.AIR) : item);
+    }
+
+    private void send(Player player, Window window, int slot,
+            com.github.retrooper.packetevents.protocol.item.ItemStack item) {
+        PacketEvents.getAPI().getPlayerManager().sendPacketSilently(player,
+                new WrapperPlayServerSetSlot(window.id(), window.state(), slot, item));
     }
 
     public void clear(Player player) {
         if (!Bukkit.isPrimaryThread())
             throw new IllegalStateException(
-                    "Fake inventory slots must be changed on the server thread.");
+                    "Change fake inventory slots on the server thread");
         overrides.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
         if (player.isOnline()) player.updateInventory();
         modified.remove(player.getUniqueId());
@@ -223,7 +222,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
 
     private void discardContainer(UUID id) {
         containers.remove(id);
-        overrides.keySet().removeIf(key -> key.player().equals(id) && key.window() != 0);
+        overrides.keySet().removeIf(key -> key.player().equals(id) && key.window() != PLAYER_WINDOW);
     }
 
     @Override
@@ -234,7 +233,7 @@ public final class FakeInventoryManager extends PacketListenerAbstract
         UUID id = event.getUser().getUUID();
         if (id == null) return;
         Window tracked = containers.get(id);
-        if (!overrides.containsKey(new Key(id, 0))
+        if (!overrides.containsKey(new Key(id, PLAYER_WINDOW))
                 && (tracked == null || !overrides.containsKey(new Key(id, tracked.id())))) return;
         if (!pending.add(id)) return;
         Bukkit.getScheduler()

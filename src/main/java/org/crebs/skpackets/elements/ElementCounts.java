@@ -37,9 +37,9 @@ public final class ElementCounts {
         Component prefix =
                 Component.text("[" + registration.getAddon().name() + "] ", NamedTextColor.AQUA);
         console.sendMessage(
-                prefix.append(Component.text("Loaded ", NamedTextColor.GRAY))
+                prefix.append(Component.text("Registered ", NamedTextColor.GRAY))
                         .append(Component.text(total, NamedTextColor.GREEN))
-                        .append(Component.text(" elements:", NamedTextColor.GRAY)));
+                        .append(Component.text(" Skript elements:", NamedTextColor.GRAY)));
         counts.forEach(
                 (category, count) -> {
                     if (count > 0) {

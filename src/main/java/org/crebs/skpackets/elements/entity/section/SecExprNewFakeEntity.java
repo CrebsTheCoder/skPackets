@@ -124,9 +124,9 @@ public class SecExprNewFakeEntity extends SectionExpression<WrapperEntity> {
 
         if (this.schema == null) {
             Skript.warning(
-                    "Fake entity creation for "
+                    "Creating a fake "
                             + entityTypeName
-                            + " is not currently supported. Consider creating/handling it through"
+                            + " isn't supported here. Try"
                             + " reflection.");
             return true;
         }
@@ -136,7 +136,7 @@ public class SecExprNewFakeEntity extends SectionExpression<WrapperEntity> {
         if (sectionNode == null) {
             if (hasRequiredFields) {
                 Skript.error(
-                        "You must provide a section with the required fields to create a "
+                        "Add a section with the required fields for a "
                                 + entityTypeName
                                 + " fake entity.");
                 return false;

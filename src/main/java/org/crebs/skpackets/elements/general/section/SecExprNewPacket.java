@@ -108,7 +108,7 @@ public class SecExprNewPacket extends SectionExpression<PacketWrapper<?>> {
             @Nullable List<TriggerItem> triggerItems) {
 
         if (!(expressions[0] instanceof Literal<?>)) {
-            Skript.error("The packet type needs to be a literal");
+            Skript.error("Write the packet type directly here");
             return false;
         }
 
@@ -119,9 +119,9 @@ public class SecExprNewPacket extends SectionExpression<PacketWrapper<?>> {
 
         if (this.schema == null || this.schema.constructor() == null) {
             Skript.error(
-                    "Packet creation for "
+                    "Creating "
                             + this.type.getName().toLowerCase(Locale.ENGLISH).replace("_", " ")
-                            + " is not currently supported. Consider creating/handling it through"
+                            + " isn't supported here. Try"
                             + " reflection.");
             return false;
         }
@@ -131,7 +131,7 @@ public class SecExprNewPacket extends SectionExpression<PacketWrapper<?>> {
         if (sectionNode == null) {
             if (hasRequiredFields) {
                 Skript.error(
-                        "You must provide a section with the required fields to create a "
+                        "Add a section with the required fields for this "
                                 + this.type.getName().toLowerCase(Locale.ENGLISH).replace("_", " ")
                                 + " packet.");
                 return false;

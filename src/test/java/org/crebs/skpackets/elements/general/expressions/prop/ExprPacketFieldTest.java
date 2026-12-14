@@ -22,9 +22,12 @@ import org.crebs.skpackets.api.util.field.FieldAccessor;
 import org.crebs.skpackets.elements.general.event.EvtPacketSendOrReceive.PacketSendOrReceiveParserData;
 import org.crebs.skpackets.elements.general.field.PacketFieldRegistry;
 import org.crebs.skpackets.support.PacketEventsTestBootstrap;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -34,6 +37,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ExprPacketFieldTest {
+    private final List<PacketTypeCommon> testTypes = new ArrayList<>();
+
+    @AfterEach
+    void removeTestSchemas() {
+        PacketFieldRegistry.INSTANCE.getAllSchemas().removeIf(schema -> testTypes.contains(schema.type()));
+    }
+
     @Test void invalidDynamicValueUsesTheExpressionRuntimeErrorHandler() {
         Event event = mock(Event.class);
         PacketWrapper<?> packet = mock(PacketWrapper.class, RETURNS_DEEP_STUBS);
@@ -108,7 +118,7 @@ class ExprPacketFieldTest {
         assertFalse(expression.isSingle());
         try (var skript = mockStatic(Skript.class)) {
             assertNull(expression.acceptChange(ChangeMode.DELETE));
-            skript.verify(() -> Skript.error("Cannot set review names because it is a read-only field."));
+            skript.verify(() -> Skript.error("review names is read-only"));
         }
     }
 
@@ -186,6 +196,7 @@ class ExprPacketFieldTest {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private Probe expression(FieldAccessor<PacketWrapper<?>, ?> accessor, PacketWrapper<?> packet, Event event) {
         PacketTypeCommon type = mock(PacketTypeCommon.class);
+        testTypes.add(type);
         when(packet.getPacketTypeData().getPacketType()).thenReturn(type);
         PacketFieldRegistry.INSTANCE.builder(type, (Class) PacketWrapper.class)
                 .requiredField((Class) accessor.expectedType(), (Function) accessor.getter(), (BiConsumer) accessor.setter(), accessor.name())

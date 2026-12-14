@@ -57,7 +57,7 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
             constructors.put(MethodType.methodType(void.class, constructor.getParameterTypes()).descriptorString(), constructor);
         }
         try (var stream = wrapper.getResourceAsStream("/" + wrapper.getName().replace('.', '/') + ".class")) {
-            if (stream == null) throw new IllegalStateException("Cannot read PacketEvents class " + wrapper.getName());
+            if (stream == null) throw new IllegalStateException("Couldn't read PacketEvents class: " + wrapper.getName());
             PacketConstructor selected = null;
             ClassNode classNode = new ClassNode();
             new ClassReader(stream).accept(classNode, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
@@ -68,14 +68,14 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
                 var parameters = constructor.getParameters();
                 List<Argument> arguments = new ArrayList<>();
                 for (int i = 0; i < parameters.length; i++) {
-                    if (!parameters[i].isNamePresent()) throw new IllegalStateException("Missing PacketEvents parameter names for " + constructor);
+                    if (!parameters[i].isNamePresent()) throw new IllegalStateException("PacketEvents constructor has no parameter names: " + constructor);
                     arguments.add(new Argument(parameters[i].getName(), parameters[i].getParameterizedType(), nullable(model, i)));
                 }
                 selected = new PacketConstructor(constructor, List.copyOf(arguments), PacketAccessManager.constructor(constructor));
             }
             if (selected != null) return selected;
         } catch (IOException exception) {
-            throw new IllegalStateException("Cannot read PacketEvents constructor for " + wrapper.getName(), exception);
+            throw new IllegalStateException("Couldn't read PacketEvents constructor for " + wrapper.getName(), exception);
         }
         throw new IllegalStateException("No supported PacketEvents constructor for " + wrapper.getName());
     }
@@ -99,7 +99,7 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
             return packet;
         } catch (IllegalArgumentException exception) {
             Throwable cause = exception.getCause() == null ? exception : exception.getCause();
-            throw new IllegalArgumentException("Cannot create " + values.getKey().getName() + ": " + cause.getMessage(), cause);
+            throw new IllegalArgumentException("Couldn't create " + values.getKey().getName() + ": " + cause.getMessage(), cause);
         }
     }
 

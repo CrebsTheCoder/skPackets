@@ -127,7 +127,7 @@ public final class PacketArguments {
                 if (!(entry instanceof PacketRecord record)) throw invalid(name, type, entry);
                 if (!record.fields().containsKey("key") || !Set.of("key", "value").containsAll(record.fields().keySet())
                         || !record.fields().containsKey("value") && raw(argument(type, 1)) != Optional.class)
-                    throw new IllegalArgumentException("Map entry '" + name + "' requires key and value.");
+                    throw new IllegalArgumentException("Map entry '" + name + "' needs a key and a value");
                 Object key = convert(record.fields().get("key"), argument(type, 0), name + " key");
                 Object item = convert(record.fields().get("value"), argument(type, 1), name + " value");
                 if (entries.putIfAbsent(key, item) != null)

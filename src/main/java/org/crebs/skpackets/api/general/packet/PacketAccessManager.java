@@ -52,26 +52,26 @@ public final class PacketAccessManager {
     public static Function<Object, Object> reader(Method method) {
         if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 0
                 || method.getReturnType() == void.class) {
-            throw new IllegalArgumentException("Expected an instance getter: " + method);
+            throw new IllegalArgumentException("Not an instance getter: " + method);
         }
         return ACCESS.get(method.getDeclaringClass()).readers.computeIfAbsent(method, key -> {
             MethodHandle handle = unreflect(key).asType(MethodType.methodType(Object.class, Object.class));
             return target -> {
                 try { return (Object) handle.invokeExact(target); }
-                catch (Throwable failure) { throw failure("PacketEvents field access failed: " + key.getName(), failure); }
+                catch (Throwable failure) { throw failure("Couldn't access PacketEvents field: " + key.getName(), failure); }
             };
         });
     }
 
     public static BiConsumer<Object, Object> writer(Method method) {
         if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 1) {
-            throw new IllegalArgumentException("Expected an instance setter: " + method);
+            throw new IllegalArgumentException("Not an instance setter: " + method);
         }
         return ACCESS.get(method.getDeclaringClass()).writers.computeIfAbsent(method, key -> {
             MethodHandle handle = unreflect(key).asType(MethodType.methodType(void.class, Object.class, Object.class));
             return (target, value) -> {
                 try { handle.invokeExact(target, value); }
-                catch (Throwable failure) { throw failure("PacketEvents field access failed: " + key.getName(), failure); }
+                catch (Throwable failure) { throw failure("Couldn't access PacketEvents field: " + key.getName(), failure); }
             };
         });
     }
@@ -84,11 +84,11 @@ public final class PacketAccessManager {
                         .asSpreader(Object[].class, key.getParameterCount())
                         .asType(MethodType.methodType(Object.class, Object[].class));
             } catch (IllegalAccessException exception) {
-                throw new IllegalStateException("Cannot access PacketEvents constructor " + key, exception);
+                throw new IllegalStateException("Couldn't access PacketEvents constructor: " + key, exception);
             }
             return arguments -> {
                 try { return (Object) handle.invokeExact(arguments); }
-                catch (Throwable failure) { throw failure("PacketEvents construction failed: " + key, failure); }
+                catch (Throwable failure) { throw failure("Couldn't build PacketEvents object: " + key, failure); }
             };
         });
     }
@@ -113,7 +113,7 @@ public final class PacketAccessManager {
                         ? PacketSendEvent.class : PacketReceiveEvent.class));
                 return packetEvent -> (PacketWrapper<?>) factory.apply(new Object[] {packetEvent});
             } catch (NoSuchMethodException exception) {
-                throw new IllegalStateException("Cannot find event constructor for " + key, exception);
+                throw new IllegalStateException("No event constructor for " + key, exception);
             }
         }).apply(event);
     }
@@ -125,7 +125,7 @@ public final class PacketAccessManager {
     private static MethodHandle unreflect(Method method) {
         try { return MethodHandles.publicLookup().unreflect(method).asFixedArity(); }
         catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Cannot access PacketEvents method " + method, exception);
+            throw new IllegalStateException("Couldn't access PacketEvents method: " + method, exception);
         }
     }
 

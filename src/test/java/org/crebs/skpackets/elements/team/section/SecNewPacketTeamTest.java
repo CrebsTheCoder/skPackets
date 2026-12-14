@@ -41,7 +41,7 @@ class SecNewPacketTeamTest {
         try (var skript = mockStatic(Skript.class, withSettings().mockMaker(MockMakers.INLINE))) {
             assertFalse(new SecNewPacketTeam().init(new Expression<?>[0], 0, Kleenean.FALSE,
                     new ParseResult("", new Expression<?>[0]), null, List.of()));
-            skript.verify(() -> Skript.error("A new packet team requires a section with a name entry."));
+            skript.verify(() -> Skript.error("Add a section with a name for the new packet team"));
         }
     }
 
@@ -60,7 +60,7 @@ class SecNewPacketTeamTest {
         fields(section).put(TeamField.NAME, value("x".repeat(17)));
         try (var skript = mockStatic(Skript.class, withSettings().mockMaker(MockMakers.INLINE))) {
             assertEquals(0, section.get(null).length);
-            skript.verify(() -> Skript.error("Team name must contain 1 to 16 characters."));
+            skript.verify(() -> Skript.error("Use 1 to 16 characters for the team name"));
         }
     }
 

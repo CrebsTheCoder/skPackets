@@ -63,7 +63,7 @@ public final class PacketFieldSections {
     private static Expression<?> nested(Type type, SectionNode section, String name) {
         PacketRecords.Shape shape = PacketRecords.shape(type);
         if (shape == null) {
-            error("Packet field '" + name + "' does not support nested entries. Use a value copied from a packet.");
+            error("Packet field '" + name + "' doesn't take nested entries. Copy a value from a packet instead.");
             return null;
         }
         List<Map<String, Expression<?>>> records = new ArrayList<>();
@@ -72,11 +72,11 @@ public final class PacketFieldSections {
             for (var node : section) {
                 if (node.isVoid()) continue;
                 if (!(node instanceof SectionNode child)) {
-                    error("'" + name + "' requires a section per list entry."); return null;
+                    error("'" + name + "' needs a section for each list entry"); return null;
                 }
                 String label = child.getKey();
                 if (label == null) {
-                    error("List entries in '" + name + "' require a label."); return null;
+                    error("List entries in '" + name + "' need a label"); return null;
                 }
                 if (!labels.add(label.toLowerCase(Locale.ROOT))) {
                     error("Duplicate list entry in '" + name + "': " + label); return null;
@@ -132,7 +132,7 @@ public final class PacketFieldSections {
                     return new PacketValue(new PacketRecord(fields));
                 });
                 Object value = FieldSections.create(schema, "nested packet value", record, event, Map.of());
-                if (value == null) throw new IllegalArgumentException("A required nested packet entry evaluated to no value.");
+                if (value == null) throw new IllegalArgumentException("A required nested packet entry is empty");
                 values.add((PacketValue)value);
             }
             return values.toArray(PacketValue[]::new);

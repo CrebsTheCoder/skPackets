@@ -115,11 +115,8 @@ public class EvtPacketSendOrReceive extends SkriptEvent {
 
         if ((this.processType == ProcessType.SYNC || this.processType == ProcessType.ASYNC)
                 && this.priority != PacketListenerPriority.MONITOR) {
-            Skript.error(
-                    "You can only listen "
-                            + this.processType.toString().toLowerCase(Locale.ENGLISH)
-                            + " to packets using the \"monitor\" priority as they can't modify or"
-                            + " cancel the packet.");
+            Skript.error(this.processType.toString().toLowerCase(Locale.ENGLISH)
+                    + " packet events need \"monitor\" priority. They can't change or cancel packets.");
             return false;
         }
 

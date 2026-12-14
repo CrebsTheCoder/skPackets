@@ -32,9 +32,7 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
         implements Listener, AutoCloseable {
     private record Key(UUID viewer, UUID target) {}
 
-    private record Appearance(UUID target, Map<EquipmentSlot, ItemStack> slots) {}
-
-    private final Map<Key, Appearance> overrides = new ConcurrentHashMap<>();
+    private final Map<Key, Map<EquipmentSlot, ItemStack>> overrides = new ConcurrentHashMap<>();
     private final Map<Integer, UUID> entityIds = new ConcurrentHashMap<>();
     private final JavaPlugin plugin;
     private volatile boolean closed;
@@ -53,42 +51,26 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
             org.bukkit.inventory.ItemStack item,
             boolean persistent) {
         if (!Bukkit.isPrimaryThread())
-            throw new IllegalStateException("Fake equipment must be changed on the server thread.");
+            throw new IllegalStateException("Change fake equipment on the server thread");
         if (!viewer.isOnline() || !target.isValid() || !viewer.getWorld().equals(target.getWorld()))
             return;
         EquipmentSlot packetSlot = packetSlot(slot);
         ItemStack encoded = SpigotConversionUtil.fromBukkitItemStack(item.clone());
         Key key = new Key(viewer.getUniqueId(), target.getUniqueId());
-        entityIds.put(target.getEntityId(), target.getUniqueId());
-        overrides.compute(
-                key,
-                (ignored, previous) -> {
-                    var slots = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
-                    if (previous != null && previous.target().equals(target.getUniqueId()))
-                        slots.putAll(previous.slots());
-                    if (persistent) slots.put(packetSlot, encoded.copy());
-                    else slots.remove(packetSlot);
-                    return slots.isEmpty()
-                            ? null
-                            : new Appearance(
-                                    target.getUniqueId(),
-                                    Map.copyOf(slots));
-                });
-        if (!persistent) pruneEntityIds();
+        if (persistent) {
+            entityIds.put(target.getEntityId(), key.target());
+            overrides.compute(key, (ignored, slots) -> withSlot(slots, packetSlot, encoded.copy()));
+        } else {
+            removeSlot(key, target.getEntityId(), packetSlot);
+        }
         send(viewer, target.getEntityId(), Map.of(packetSlot, encoded));
     }
 
     public void reset(Player viewer, LivingEntity target, org.bukkit.inventory.EquipmentSlot slot) {
         if (!Bukkit.isPrimaryThread())
-            throw new IllegalStateException("Fake equipment must be changed on the server thread.");
+            throw new IllegalStateException("Change fake equipment on the server thread");
         EquipmentSlot packetSlot = packetSlot(slot);
-        overrides.computeIfPresent(new Key(viewer.getUniqueId(), target.getUniqueId()), (key, previous) -> {
-            var slots = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
-            slots.putAll(previous.slots());
-            slots.remove(packetSlot);
-            return slots.isEmpty() ? null : new Appearance(target.getUniqueId(), Map.copyOf(slots));
-        });
-        pruneEntityIds();
+        removeSlot(new Key(viewer.getUniqueId(), target.getUniqueId()), target.getEntityId(), packetSlot);
         if (viewer.isOnline() && target.isValid() && viewer.getWorld().equals(target.getWorld())
                 && target.getEquipment() != null) {
             send(viewer, target.getEntityId(), Map.of(packetSlot,
@@ -98,9 +80,9 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
 
     public void reset(Player viewer, LivingEntity target) {
         if (!Bukkit.isPrimaryThread())
-            throw new IllegalStateException("Fake equipment must be changed on the server thread.");
-        overrides.remove(new Key(viewer.getUniqueId(), target.getUniqueId()));
-        pruneEntityIds();
+            throw new IllegalStateException("Change fake equipment on the server thread");
+        Key key = new Key(viewer.getUniqueId(), target.getUniqueId());
+        if (overrides.remove(key) != null) forgetUnusedId(target.getEntityId(), key.target());
         if (!viewer.isOnline() || !target.isValid() || !viewer.getWorld().equals(target.getWorld())
                 || target.getEquipment() == null) return;
         var slots = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
@@ -129,27 +111,31 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
 
     @Override
     public void onPacketSend(@org.jetbrains.annotations.NotNull PacketSendEvent event) {
-        if (closed || event.isCancelled()) return;
+        if (closed || overrides.isEmpty() || event.isCancelled()) return;
+        var type = event.getPacketType();
+        if (type != PacketType.Play.Server.ENTITY_EQUIPMENT && type != PacketType.Play.Server.SPAWN_ENTITY) return;
         UUID viewer = event.getUser().getUUID();
-        if (event.getPacketType() == PacketType.Play.Server.ENTITY_EQUIPMENT) {
+        if (viewer == null) return;
+        if (type == PacketType.Play.Server.ENTITY_EQUIPMENT) {
             var packet = new WrapperPlayServerEntityEquipment(event);
-            Appearance appearance = overrides.get(new Key(viewer, entityIds.get(packet.getEntityId())));
+            UUID target = entityIds.get(packet.getEntityId());
+            if (target == null) return;
+            var appearance = overrides.get(new Key(viewer, target));
             if (appearance == null) return;
             var slots = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
             packet.getEquipment().forEach(entry -> slots.put(entry.getSlot(), entry.getItem()));
-            appearance.slots().forEach((slot, item) -> slots.put(slot, item.copy()));
+            appearance.forEach((slot, item) -> slots.put(slot, item.copy()));
             packet.setEquipment(
                     slots.entrySet().stream()
                             .map(entry -> new Equipment(entry.getKey(), entry.getValue()))
                             .toList());
             event.markForReEncode(true);
-        } else if (event.getPacketType() == PacketType.Play.Server.SPAWN_ENTITY) {
+        } else if (type == PacketType.Play.Server.SPAWN_ENTITY) {
             var packet = new WrapperPlayServerSpawnEntity(event);
             UUID target = packet.getUUID().orElse(null);
             if (target == null) return;
             Key key = new Key(viewer, target);
-            Appearance appearance = overrides.get(key);
-            if (appearance == null) return;
+            if (!overrides.containsKey(key)) return;
             entityIds.put(packet.getEntityId(), target);
             event.getTasksAfterSend()
                     .add(
@@ -162,14 +148,14 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
 
     private void reapply(Key key) {
         if (closed) return;
-        Appearance appearance = overrides.get(key);
+        var appearance = overrides.get(key);
         Player viewer = Bukkit.getPlayer(key.viewer());
         if (appearance == null || viewer == null) return;
-        var target = Bukkit.getEntity(appearance.target());
+        var target = Bukkit.getEntity(key.target());
         if (target == null || !target.isValid()) return;
         entityIds.put(target.getEntityId(), target.getUniqueId());
         if (viewer.getWorld().equals(target.getWorld()))
-            send(viewer, target.getEntityId(), appearance.slots());
+            send(viewer, target.getEntityId(), appearance);
     }
 
     private void send(Player viewer, int entity, Map<EquipmentSlot, ItemStack> slots) {
@@ -182,21 +168,40 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
                 .sendPacketSilently(viewer, new WrapperPlayServerEntityEquipment(entity, entries));
     }
 
-    private void forgetTarget(UUID target) {
-        overrides.values().removeIf(value -> value.target().equals(target));
-        pruneEntityIds();
+    private static Map<EquipmentSlot, ItemStack> withSlot(
+            Map<EquipmentSlot, ItemStack> previous, EquipmentSlot slot, ItemStack item) {
+        var slots = new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class);
+        if (previous != null) slots.putAll(previous);
+        if (item == null) slots.remove(slot);
+        else slots.put(slot, item);
+        return slots.isEmpty() ? null : Map.copyOf(slots);
     }
 
-    private void pruneEntityIds() {
-        Set<UUID> targets = new HashSet<>();
-        overrides.keySet().forEach(key -> targets.add(key.target()));
-        entityIds.values().removeIf(id -> !targets.contains(id));
+    private void removeSlot(Key key, int entityId, EquipmentSlot slot) {
+        var previous = overrides.get(key);
+        if (previous == null || !previous.containsKey(slot)) return;
+        if (overrides.computeIfPresent(key, (ignored, slots) -> withSlot(slots, slot, null)) == null) {
+            forgetUnusedId(entityId, key.target());
+        }
+    }
+
+    private void forgetUnusedId(int entityId, UUID target) {
+        for (Key key : overrides.keySet()) {
+            if (key.target().equals(target)) return;
+        }
+        entityIds.remove(entityId, target);
+    }
+
+    private void forgetTargets(Set<UUID> targets) {
+        overrides.keySet().removeIf(key -> targets.contains(key.target()));
+        entityIds.values().removeIf(targets::contains);
     }
 
     private void refresh(Player player) {
         UUID id = player.getUniqueId();
         entityIds.entrySet().removeIf(entry -> entry.getValue().equals(id)
                 && entry.getKey() != player.getEntityId());
+        if (overrides.keySet().stream().noneMatch(key -> key.viewer().equals(id) || key.target().equals(id))) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (closed) return;
             overrides.keySet().stream()
@@ -221,13 +226,17 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
 
     @EventHandler
     public void onDeath(EntityDeathEvent event) {
-        if (!(event.getEntity() instanceof Player)) forgetTarget(event.getEntity().getUniqueId());
+        if (!(event.getEntity() instanceof Player)) forgetTargets(Set.of(event.getEntity().getUniqueId()));
     }
 
     @EventHandler
     public void onUnload(EntitiesUnloadEvent event) {
-        event.getEntities().stream().filter(entity -> !(entity instanceof Player))
-                .forEach(entity -> forgetTarget(entity.getUniqueId()));
+        if (overrides.isEmpty()) return;
+        Set<UUID> targets = new HashSet<>();
+        for (var entity : event.getEntities()) {
+            if (!(entity instanceof Player)) targets.add(entity.getUniqueId());
+        }
+        if (!targets.isEmpty()) forgetTargets(targets);
     }
 
     @Override
@@ -238,14 +247,14 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
         overrides.forEach(
                 (key, appearance) -> {
                     Player viewer = Bukkit.getPlayer(key.viewer());
-                    var entity = Bukkit.getEntity(appearance.target());
+                    var entity = Bukkit.getEntity(key.target());
                     if (viewer == null
                             || !(entity instanceof LivingEntity target)
                             || target.getEquipment() == null
                             || !target.getWorld().equals(viewer.getWorld())) return;
                     for (org.bukkit.inventory.EquipmentSlot slot :
                             org.bukkit.inventory.EquipmentSlot.values()) {
-                        if (appearance.slots().containsKey(packetSlot(slot)))
+                        if (appearance.containsKey(packetSlot(slot)))
                             viewer.sendEquipmentChange(
                                     target, slot, target.getEquipment().getItem(slot));
                     }

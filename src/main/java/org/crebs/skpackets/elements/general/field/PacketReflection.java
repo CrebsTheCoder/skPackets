@@ -1,6 +1,6 @@
 package org.crebs.skpackets.elements.general.field;
 
-import org.crebs.skpackets.api.general.packet.PacketAccessManager;
+import com.google.common.primitives.Primitives;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
@@ -9,10 +9,6 @@ import java.util.Locale;
 
 final class PacketReflection {
     private PacketReflection() {}
-
-    static List<Method> methods(Class<?> wrapper) {
-        return PacketAccessManager.methods(wrapper);
-    }
 
     static String fieldName(String name) {
         return name.replaceAll("([A-Z]{2,})s$", "$1S").replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
@@ -25,6 +21,8 @@ final class PacketReflection {
 
     static String property(Class<?> wrapper, String parameter) {
         return switch (wrapper.getSimpleName() + ":" + parameter) {
+            case "WrapperLoginClientEncryptionResponse:keyBytes" -> "clientKeyBytes";
+            case "WrapperLoginClientEncryptionResponse:signatureBytes" -> "signature";
             case "WrapperPlayClientAnimation:interactionHand", "WrapperPlayClientPlayerBlockPlacement:interactionHand" -> "hand";
             case "WrapperPlayClientGenerateStructure:keepJigsaws" -> "keepingJigsaws";
             case "WrapperPlayClientPlayerAbilities:godMode", "WrapperPlayServerPlayerAbilities:godMode" -> "inGodMode";
@@ -55,21 +53,38 @@ final class PacketReflection {
 
     static Method getter(List<Method> methods, String name, Type expectedType) {
         Class<?> expected = PacketArguments.expressionType(expectedType);
-        return methods.stream().filter(m -> m.getParameterCount() == 0)
-                .filter(m -> m.getName().startsWith("get") || m.getName().startsWith("is") || m.getName().startsWith("has"))
-                .filter(m -> normalized(m.getName().replaceFirst("^(get|is|has)", "")).equals(normalized(name))
-                        || normalized(m.getName()).equals(normalized(name)))
-                .filter(m -> PacketArguments.expressionType(m.getGenericReturnType()) == expected)
-                .findFirst().orElse(null);
+        String property = normalized(name);
+        for (Method method : methods) {
+            if (method.getParameterCount() != 0) continue;
+            String methodName = method.getName();
+            int prefixLength;
+            if (methodName.startsWith("get") || methodName.startsWith("has")) {
+                prefixLength = 3;
+            } else if (methodName.startsWith("is")) {
+                prefixLength = 2;
+            } else {
+                continue;
+            }
+            if ((normalized(methodName.substring(prefixLength)).equals(property)
+                    || normalized(methodName).equals(property))
+                    && PacketArguments.expressionType(method.getGenericReturnType()) == expected) {
+                return method;
+            }
+        }
+        return null;
     }
 
     static Method setter(List<Method> methods, String name, Class<?> parameter) {
-        return methods.stream().filter(m -> m.getParameterCount() == 1)
-                .filter(m -> m.getName().startsWith("set"))
-                .filter(m -> normalized(m.getName().substring(3)).equals(normalized(name)))
-                .filter(m -> com.google.common.primitives.Primitives.wrap(m.getParameterTypes()[0])
-                        == com.google.common.primitives.Primitives.wrap(parameter))
-                .findFirst().orElse(null);
+        String property = normalized(name);
+        Class<?> expected = Primitives.wrap(parameter);
+        for (Method method : methods) {
+            if (method.getParameterCount() == 1 && method.getName().startsWith("set")
+                    && normalized(method.getName().substring(3)).equals(property)
+                    && Primitives.wrap(method.getParameterTypes()[0]) == expected) {
+                return method;
+            }
+        }
+        return null;
     }
 
 }

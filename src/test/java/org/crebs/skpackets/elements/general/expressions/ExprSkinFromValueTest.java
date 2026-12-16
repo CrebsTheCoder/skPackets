@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ExprSkinFromValueTest {
@@ -29,6 +31,15 @@ class ExprSkinFromValueTest {
     @Test
     void missingValueReturnsNoSkin() {
         assertEquals(0, expression(mock(Expression.class), null).get(mock(Event.class)).length);
+    }
+
+    @Test
+    void testToString() {
+        Expression<String> value = mock(Expression.class);
+        when(value.toString(null, false)).thenReturn("{_texture}");
+
+        assertEquals("skin from value {_texture}", expression(value, null).toString(null, false));
+        verify(value, never()).getSingle(null);
     }
 
     private ExprSkinFromValue expression(Expression<?> value, Expression<?> signature) {

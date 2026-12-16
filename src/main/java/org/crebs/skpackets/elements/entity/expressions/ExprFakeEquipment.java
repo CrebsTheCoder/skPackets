@@ -71,7 +71,7 @@ public final class ExprFakeEquipment extends SimpleExpression<ItemType> {
         if (value == null) return null;
         if (value == org.bukkit.inventory.EquipmentSlot.BODY
                 || value == org.bukkit.inventory.EquipmentSlot.SADDLE) {
-            Skript.error("Fake entity equipment supports hand and armor slots; EntityLib does not support body or saddle slots.");
+            Skript.error("Use a hand or armor slot. EntityLib doesn't support body or saddle slots.");
             return null;
         }
         return FakeEquipmentManager.packetSlot(value);
@@ -88,7 +88,7 @@ public final class ExprFakeEquipment extends SimpleExpression<ItemType> {
                 items.add(
                         new ItemType(
                                 SpigotConversionUtil.toBukkitItemStack(item)));
-            } else Skript.error("Equipment requires a living fake entity.");
+            } else Skript.error("Use a living fake entity for equipment");
         }
         return items.toArray(ItemType[]::new);
     }
@@ -107,7 +107,7 @@ public final class ExprFakeEquipment extends SimpleExpression<ItemType> {
             return;
         for (WrapperEntity entity : entities.getArray(event)) {
             if (!(entity instanceof WrapperLivingEntity living)) {
-                Skript.error("Equipment requires a living fake entity.");
+                Skript.error("Use a living fake entity for equipment");
                 continue;
             }
             if (mode == ChangeMode.SET)

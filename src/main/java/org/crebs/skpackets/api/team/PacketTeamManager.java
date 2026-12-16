@@ -33,11 +33,7 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
     public synchronized void assign(String entry, PacketTeam team) {
         for (PacketTeam previous : teams) {
             if (previous != team) {
-                if (previous.getPlayers().contains(entry)) {
-                    var remaining = new LinkedHashSet<>(previous.getPlayers());
-                    remaining.remove(entry);
-                    previous.setPlayers(remaining);
-                }
+                remove(entry, previous);
             }
         }
         if (team != null) {
@@ -49,8 +45,11 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
     }
 
     public synchronized void remove(String entry, PacketTeam team) {
-        var remaining = new LinkedHashSet<>(team.getPlayers());
-        if (remaining.remove(entry)) team.setPlayers(remaining);
+        var players = team.getPlayers();
+        if (!players.contains(entry)) return;
+        var remaining = new LinkedHashSet<>(players);
+        remaining.remove(entry);
+        team.setPlayers(remaining);
     }
 
     public synchronized void send(
@@ -58,6 +57,7 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
         track(team);
         Map<PacketTeam, Sent> known =
                 viewers.computeIfAbsent(viewer, ignored -> new IdentityHashMap<>());
+        PacketTeam previousOwner = team;
         Sent previous = known.get(team);
         String name = team.getTeamName();
         Set<String> entries = new LinkedHashSet<>(team.getPlayers());
@@ -68,11 +68,11 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
             previous = null;
         }
 
-        for (var iterator = known.entrySet().iterator(); iterator.hasNext(); ) {
-            var other = iterator.next();
+        for (var other : known.entrySet()) {
             if (other.getKey() != team && other.getValue().name().equals(name)) {
+                previousOwner = other.getKey();
                 previous = other.getValue();
-                iterator.remove();
+                break;
             }
         }
         if (previous == null) {
@@ -83,6 +83,9 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
             removed.removeAll(entries);
             if (!removed.isEmpty()) {
                 send.accept(packet(name, TeamMode.REMOVE_ENTITIES, null, removed));
+                Set<String> remaining = new LinkedHashSet<>(previous.entries());
+                remaining.removeAll(removed);
+                known.put(previousOwner, new Sent(name, Set.copyOf(remaining)));
             }
             Set<String> added = new LinkedHashSet<>(entries);
             added.removeAll(previous.entries());
@@ -91,6 +94,7 @@ public final class PacketTeamManager implements org.bukkit.event.Listener {
             }
         }
 
+        if (previousOwner != team) known.remove(previousOwner);
         known.replaceAll(
                 (other, state) -> {
                     if (other == team || Collections.disjoint(state.entries(), entries)) {

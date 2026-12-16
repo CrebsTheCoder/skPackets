@@ -51,6 +51,17 @@ class PacketEventsNullUuidTest {
     }
 
     @Test
+    void skipsCancelledPackets() {
+        PacketSendEvent event = mock(PacketSendEvent.class);
+        when(event.isCancelled()).thenReturn(true);
+
+        new EntityTracker().onPacketSend(event);
+
+        verify(event).isCancelled();
+        verifyNoMoreInteractions(event);
+    }
+
+    @Test
     void skinRefreshIgnoresPacketsWithoutAssignedUuid() throws ReflectiveOperationException {
         User user = connectingUser();
         PacketEventsAPI<?> api = mock(PacketEventsAPI.class, RETURNS_DEEP_STUBS);

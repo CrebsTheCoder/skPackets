@@ -35,7 +35,22 @@ import org.bukkit.World;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+
 public class ConversionUtil {
+
+    public static long toLongExact(Number value) {
+        if (value instanceof Byte || value instanceof Short
+                || value instanceof Integer || value instanceof Long) {
+            return value.longValue();
+        }
+        return switch (value) {
+            case BigDecimal decimal -> decimal.longValueExact();
+            case BigInteger integer -> integer.longValueExact();
+            default -> new BigDecimal(value.toString()).longValueExact();
+        };
+    }
 
     public static Vector toBukkitVector(Vector3i vector3i) {
         if (vector3i == null) {
@@ -69,7 +84,7 @@ public class ConversionUtil {
         if (vector == null) {
             return null;
         }
-        return new Vector3d((float) vector.getX(), (float) vector.getY(), (float) vector.getZ());
+        return new Vector3d(vector.getX(), vector.getY(), vector.getZ());
     }
 
     public static Vector3i toPeVectorI(Vector vector) {

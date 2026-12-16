@@ -106,12 +106,10 @@ public class EffGlow extends Effect {
         }
 
         for (Entity target : targets) {
-            int entityId = target.getEntityId();
-
             if (newState) {
-                GlowingEntityManager.addGlowingReceivers(entityId, viewerUuids);
+                GlowingEntityManager.addGlowingReceivers(target, viewerUuids);
             } else {
-                GlowingEntityManager.removeGlowingReceivers(entityId, viewerUuids);
+                GlowingEntityManager.removeGlowingReceivers(target, viewerUuids);
             }
         }
     }
@@ -122,6 +120,6 @@ public class EffGlow extends Effect {
         String glowingState = stateExpr.toString(event, debug);
         String viewersPart =
                 viewersExpr != null ? " for " + viewersExpr.toString(event, debug) : "";
-        return String.format("set packet glowing state of %s to %s%s", target, glowingState, viewersPart);
+        return String.format("set packet glow of %s to %s%s", target, glowingState, viewersPart);
     }
 }

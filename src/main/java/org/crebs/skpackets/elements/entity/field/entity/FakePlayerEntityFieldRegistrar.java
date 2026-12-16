@@ -57,8 +57,8 @@ public class FakePlayerEntityFieldRegistrar implements FieldRegistrar {
                             String name = context.getRequired("player username", String.class);
                             if (!name.matches("[A-Za-z0-9_]{1,16}")) {
                                 throw new IllegalArgumentException(
-                                        "Player usernames must contain 1 to 16 letters, numbers or"
-                                                + " underscores.");
+                                        "Use 1 to 16 letters, numbers or"
+                                                + " underscores for the username");
                             }
                             UserProfile profile = new UserProfile(data.uuid(), name);
 

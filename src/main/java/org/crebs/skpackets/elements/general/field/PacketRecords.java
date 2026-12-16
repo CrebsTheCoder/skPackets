@@ -148,7 +148,7 @@ public final class PacketRecords {
     private static Shape constant(String name, java.util.function.Supplier<?> value) {
         return new Shape(List.of(field(name, boolean.class, false)), Map.of(), values -> {
             if (!Boolean.TRUE.equals(values.get(name)))
-                throw new IllegalArgumentException("Nested builder '" + name + "' must be true.");
+                throw new IllegalArgumentException("Nested builder '" + name + "' needs to be true");
             return value.get();
         });
     }
@@ -212,7 +212,7 @@ public final class PacketRecords {
     }
     public static Object construct(PacketRecord record, Type type, String name) {
         Shape shape = shape(type);
-        if (shape == null) throw new IllegalArgumentException("Packet field '" + name + "' does not support nested entries.");
+        if (shape == null) throw new IllegalArgumentException("Packet field '" + name + "' doesn't take nested entries");
         return construct(record.fields(), shape.select(record.fields().keySet(), name), name);
     }
     static Object construct(Map<String, Object> supplied, Shape shape, String name) {

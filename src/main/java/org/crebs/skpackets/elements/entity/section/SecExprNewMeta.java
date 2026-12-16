@@ -146,18 +146,18 @@ public class SecExprNewMeta extends SectionExpression<EntityMeta> {
 
         if (this.schema == null) {
             Skript.warning(
-                    "Meta creation for "
+                    "Meta for "
                             + entityTypeName
-                            + " is not currently supported. Consider creating/handling it through"
+                            + " isn't supported here. Try"
                             + " reflection.");
             return true;
         }
 
         if (this.schema.constructor() == null) {
             Skript.error(
-                    "Meta creation for "
+                    "Meta for "
                             + entityTypeName
-                            + " is abstract and thus can't be created. Use an extending entity"
+                            + " is abstract. Use a more specific entity type"
                             + " instead.");
             return false;
         }
@@ -167,7 +167,7 @@ public class SecExprNewMeta extends SectionExpression<EntityMeta> {
         if (sectionNode == null) {
             if (hasRequiredFields) {
                 Skript.error(
-                        "You must provide a section with the required fields to create a "
+                        "Add a section with the required fields for "
                                 + entityTypeName
                                 + " meta.");
                 return false;

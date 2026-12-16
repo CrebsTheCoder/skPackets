@@ -61,7 +61,7 @@ public class SecNewPacketTeam extends SectionExpression<PacketWrapper> {
             SectionNode node,
             List<TriggerItem> items) {
         if (node == null) {
-            Skript.error("A new packet team requires a section with a name entry.");
+            Skript.error("Add a section with a name for the new packet team");
             return false;
         }
         var builder = EntryValidator.builder();

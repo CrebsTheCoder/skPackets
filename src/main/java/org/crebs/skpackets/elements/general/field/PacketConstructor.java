@@ -1,6 +1,8 @@
 package org.crebs.skpackets.elements.general.field;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
@@ -25,16 +27,41 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
         @Override protected PacketConstructor computeValue(Class<?> type) { return discover(type); }
     };
 
-    private static final Map<String, List<String>> PREFERRED = Map.of(
-            "WrapperPlayClientInteractEntity", List.of("int", "InteractionHand", "Vector3d", "boolean"),
-            "WrapperPlayServerBlockChange", List.of("Vector3i", "WrappedBlockState"),
-            "WrapperPlayServerDestroyEntities", List.of("int[]"),
-            "WrapperPlayServerEntityMetadata", List.of("int", "List"),
-            "WrapperPlayClientPlayerDigging", List.of("DiggingAction", "Vector3i", "BlockFace", "int"),
-            "WrapperPlayServerPlayerInfoUpdate", List.of("EnumSet", "List"),
-            "WrapperPlayServerPlayerInfo", List.of("Action", "List"),
-            "WrapperPlayServerSpawnLivingEntity", List.of("int", "UUID", "EntityType", "Vector3d", "float", "float", "float", "Vector3d", "List"),
-            "WrapperPlayServerSpawnPlayer", List.of("int", "UUID", "Vector3d", "float", "float", "List"));
+    // Keep existing Skript field schemas independent of bytecode method order.
+    private static final Map<String, List<String>> PREFERRED = Map.ofEntries(
+            Map.entry("WrapperConfigClientPluginMessage", List.of("String", "byte[]")),
+            Map.entry("WrapperConfigServerPluginMessage", List.of("String", "byte[]")),
+            Map.entry("WrapperLoginServerEncryptionRequest", List.of("long", "String", "byte[]", "boolean")),
+            Map.entry("WrapperPlayClientChatAck", List.of("int")),
+            Map.entry("WrapperPlayClientChatCommand", List.of("String", "MessageSignData", "List", "Update")),
+            Map.entry("WrapperPlayClientChatMessage", List.of("String", "MessageSignData", "Update")),
+            Map.entry("WrapperPlayClientCraftRecipeRequest", List.of("int", "ResourceLocation", "boolean")),
+            Map.entry("WrapperPlayClientInteractEntity", List.of("int", "InteractionHand", "Vector3d", "boolean")),
+            Map.entry("WrapperPlayClientPlayerDigging", List.of("DiggingAction", "Vector3i", "BlockFace", "int")),
+            Map.entry("WrapperPlayClientPluginMessage", List.of("String", "byte[]")),
+            Map.entry("WrapperPlayClientSetDisplayedRecipe", List.of("RecipeDisplayId")),
+            Map.entry("WrapperPlayClientSpectateEntity", List.of("Integer")),
+            Map.entry("WrapperPlayServerBlockChange", List.of("Vector3i", "WrappedBlockState")),
+            Map.entry("WrapperPlayServerChangeGameState", List.of("Reason", "float")),
+            Map.entry("WrapperPlayServerCraftRecipeResponse", List.of("int", "RecipeDisplay")),
+            Map.entry("WrapperPlayServerDeleteChat", List.of("byte[]")),
+            Map.entry("WrapperPlayServerDestroyEntities", List.of("int[]")),
+            Map.entry("WrapperPlayServerEntityMetadata", List.of("int", "List")),
+            Map.entry("WrapperPlayServerExplosion", List.of("Vector3d", "float", "List", "Vector3d", "Particle", "Particle", "BlockInteraction", "Sound", "WeightedList")),
+            Map.entry("WrapperPlayServerPlayerInfo", List.of("Action", "List")),
+            Map.entry("WrapperPlayServerPlayerInfoRemove", List.of("UUID[]")),
+            Map.entry("WrapperPlayServerPlayerInfoUpdate", List.of("EnumSet", "List")),
+            Map.entry("WrapperPlayServerPluginMessage", List.of("String", "byte[]")),
+            Map.entry("WrapperPlayServerRespawn", List.of("DimensionTypeRef", "String", "Difficulty", "long", "GameMode", "GameMode", "boolean", "boolean", "byte", "WorldBlockPosition", "Integer", "int")),
+            Map.entry("WrapperPlayServerSetCooldown", List.of("ResourceLocation", "int")),
+            Map.entry("WrapperPlayServerSetTitleText", List.of("Component")),
+            Map.entry("WrapperPlayServerSoundEffect", List.of("Sound", "SoundCategory", "Vector3d", "float", "float", "long")),
+            Map.entry("WrapperPlayServerSpawnLivingEntity", List.of("int", "UUID", "EntityType", "Vector3d", "float", "float", "float", "Vector3d", "List")),
+            Map.entry("WrapperPlayServerSpawnPlayer", List.of("int", "UUID", "Vector3d", "float", "float", "List")),
+            Map.entry("WrapperPlayServerStatistics", List.of("List")),
+            Map.entry("WrapperPlayServerTeams", List.of("String", "TeamMode", "ScoreBoardTeamInfo", "Collection")),
+            Map.entry("WrapperPlayServerWindowProperty", List.of("int", "int", "int")),
+            Map.entry("WrapperStatusServerResponse", List.of("String")));
 
     record Argument(String name, Type type, boolean nullable) {
         boolean injected() {
@@ -48,36 +75,43 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
     }
 
     private static PacketConstructor discover(Class<?> wrapper) {
-        Map<String, Constructor<?>> constructors = new HashMap<>();
-        for (Constructor<?> constructor : wrapper.getConstructors()) {
-            if (constructor.isAnnotationPresent(Deprecated.class) || Arrays.stream(constructor.getParameterTypes())
-                    .anyMatch(type -> type.getSimpleName().equals("PacketReceiveEvent") || type.getSimpleName().equals("PacketSendEvent"))) continue;
-            List<String> preferred = PREFERRED.get(wrapper.getSimpleName());
-            if (preferred != null && !Arrays.stream(constructor.getParameterTypes()).map(Class::getSimpleName).toList().equals(preferred)) continue;
-            constructors.put(MethodType.methodType(void.class, constructor.getParameterTypes()).descriptorString(), constructor);
+        List<String> preferred = PREFERRED.get(wrapper.getSimpleName());
+        List<Constructor<?>> candidates = Arrays.stream(wrapper.getConstructors())
+                .filter(constructor -> !constructor.isAnnotationPresent(Deprecated.class))
+                .filter(constructor -> Arrays.stream(constructor.getParameterTypes())
+                        .noneMatch(type -> type == PacketReceiveEvent.class || type == PacketSendEvent.class))
+                .filter(constructor -> preferred == null || Arrays.stream(constructor.getParameterTypes())
+                        .map(Class::getSimpleName).toList().equals(preferred))
+                .sorted(Comparator.<Constructor<?>>comparingInt(Constructor::getParameterCount).reversed())
+                .toList();
+        if (candidates.isEmpty()) {
+            throw new IllegalStateException("No supported PacketEvents constructor for " + wrapper.getName());
         }
+        Constructor<?> constructor = candidates.getFirst();
+        if (candidates.size() > 1 && candidates.get(1).getParameterCount() == constructor.getParameterCount()) {
+            throw new IllegalStateException("Ambiguous PacketEvents constructors for " + wrapper.getName()
+                    + ". Declare a preferred signature.");
+        }
+
+        String descriptor = MethodType.methodType(void.class, constructor.getParameterTypes()).descriptorString();
         try (var stream = wrapper.getResourceAsStream("/" + wrapper.getName().replace('.', '/') + ".class")) {
-            if (stream == null) throw new IllegalStateException("Cannot read PacketEvents class " + wrapper.getName());
-            PacketConstructor selected = null;
+            if (stream == null) throw new IllegalStateException("Couldn't read PacketEvents class: " + wrapper.getName());
             ClassNode classNode = new ClassNode();
             new ClassReader(stream).accept(classNode, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             for (MethodNode model : classNode.methods) {
-                if (!model.name.equals("<init>")) continue;
-                Constructor<?> constructor = constructors.get(model.desc);
-                if (constructor == null || selected != null && constructor.getParameterCount() < selected.arguments().size()) continue;
+                if (!model.name.equals("<init>") || !model.desc.equals(descriptor)) continue;
                 var parameters = constructor.getParameters();
                 List<Argument> arguments = new ArrayList<>();
                 for (int i = 0; i < parameters.length; i++) {
-                    if (!parameters[i].isNamePresent()) throw new IllegalStateException("Missing PacketEvents parameter names for " + constructor);
+                    if (!parameters[i].isNamePresent()) throw new IllegalStateException("PacketEvents constructor has no parameter names: " + constructor);
                     arguments.add(new Argument(parameters[i].getName(), parameters[i].getParameterizedType(), nullable(model, i)));
                 }
-                selected = new PacketConstructor(constructor, List.copyOf(arguments), PacketAccessManager.constructor(constructor));
+                return new PacketConstructor(constructor, List.copyOf(arguments), PacketAccessManager.constructor(constructor));
             }
-            if (selected != null) return selected;
         } catch (IOException exception) {
-            throw new IllegalStateException("Cannot read PacketEvents constructor for " + wrapper.getName(), exception);
+            throw new IllegalStateException("Couldn't read PacketEvents constructor for " + wrapper.getName(), exception);
         }
-        throw new IllegalStateException("No supported PacketEvents constructor for " + wrapper.getName());
+        throw new IllegalStateException("Couldn't find constructor in PacketEvents bytecode: " + constructor);
     }
 
     @SuppressWarnings("UnstableApiUsage")
@@ -99,7 +133,7 @@ record PacketConstructor(Constructor<?> method, List<PacketConstructor.Argument>
             return packet;
         } catch (IllegalArgumentException exception) {
             Throwable cause = exception.getCause() == null ? exception : exception.getCause();
-            throw new IllegalArgumentException("Cannot create " + values.getKey().getName() + ": " + cause.getMessage(), cause);
+            throw new IllegalArgumentException("Couldn't create " + values.getKey().getName() + ": " + cause.getMessage(), cause);
         }
     }
 

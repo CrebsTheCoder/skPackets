@@ -75,17 +75,17 @@ class ExprGlowReceiversTest {
             expression(null, target).change(null, new Object[]{player, "ignored", null}, mode);
             switch (mode) {
                 case SET:
-                    glow.verify(() -> GlowingEntityManager.setGlowingReceivers(16, List.of(uuid)));
+                    glow.verify(() -> GlowingEntityManager.setGlowingReceivers(target, List.of(uuid)));
                     break;
                 case ADD:
-                    glow.verify(() -> GlowingEntityManager.addGlowingReceivers(16, List.of(uuid)));
+                    glow.verify(() -> GlowingEntityManager.addGlowingReceivers(target, List.of(uuid)));
                     break;
                 case REMOVE:
-                    glow.verify(() -> GlowingEntityManager.removeGlowingReceivers(16, List.of(uuid)));
+                    glow.verify(() -> GlowingEntityManager.removeGlowingReceivers(target, List.of(uuid)));
                     break;
                 case RESET:
                 case REMOVE_ALL:
-                    glow.verify(() -> GlowingEntityManager.clearGlowingReceivers(16));
+                    glow.verify(() -> GlowingEntityManager.clearGlowingReceivers(target));
             }
 
             glow.verifyNoMoreInteractions();
@@ -100,7 +100,7 @@ class ExprGlowReceiversTest {
             expression().change(null, null, ChangeMode.RESET);
             glow.verifyNoInteractions();
             expression(target).change(null, null, ChangeMode.SET);
-            glow.verify(() -> GlowingEntityManager.setGlowingReceivers(16, List.of()));
+            glow.verify(() -> GlowingEntityManager.setGlowingReceivers(target, List.of()));
         }
     }
     @Test

@@ -47,7 +47,7 @@ class EffTeamMembersTest {
     void rejectsNonTeamPackets() {
         try (var skript = mockStatic(Skript.class, withSettings().mockMaker(MockMakers.INLINE)); var plugins = mockStatic(SkPackets.class, withSettings().mockMaker(MockMakers.INLINE))) {
             effect(0, mock(PacketWrapper.class), "player1").execute(null);
-            skript.verify(() -> Skript.error("Use a team made with 'a new fake team' or 'a new packet team'."));
+            skript.verify(() -> Skript.error("Make the team with 'a new fake team' or 'a new packet team'"));
             plugins.verifyNoInteractions();
         }
     }
@@ -63,7 +63,7 @@ class EffTeamMembersTest {
             effect(0, team, "", "x".repeat(41), "player1").execute(null);
             verify(manager).assign("player1", team);
             verifyNoMoreInteractions(manager);
-            skript.verify(() -> Skript.error("Team entries must contain 1 to 40 characters."), times(2));
+            skript.verify(() -> Skript.error("Use 1 to 40 characters for each team entry"), times(2));
         }
     }
 

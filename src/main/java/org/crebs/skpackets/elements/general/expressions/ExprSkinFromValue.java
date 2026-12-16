@@ -100,7 +100,7 @@ public class ExprSkinFromValue extends SimpleExpression<Skin> {
 
     @Override
     public String toString(@Nullable Event event, boolean debug) {
-        String skinValue = valueExpr.getSingle(event);
+        String skinValue = valueExpr.toString(event, debug);
         String signaturePart =
                 signatureExpr != null
                         ? " and signature " + signatureExpr.toString(event, debug)

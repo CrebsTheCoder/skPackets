@@ -29,6 +29,9 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPl
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.PlayerInfo;
 import org.crebs.skpackets.api.entity.Skin;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER;
 
 public class PlayerSkinListener implements PacketListener {
@@ -46,23 +49,24 @@ public class PlayerSkinListener implements PacketListener {
             return;
         }
 
-        var entries = new java.util.ArrayList<PlayerInfo>(packet.getEntries());
-        boolean changed = false;
+        var entries = packet.getEntries();
+        List<PlayerInfo> replacements = null;
+        var viewerId = viewer.getUUID();
         for (int i = 0; i < entries.size(); i++) {
             PlayerInfo entry = entries.get(i);
             UserProfile profile = entry.getGameProfile();
             Skin skin =
                     PlayerSkinManager.getPersistentSkinForViewer(
-                            profile.getUUID(), viewer.getUUID());
+                            profile.getUUID(), viewerId);
             if (skin == null) continue;
             PlayerInfo replacement = new PlayerInfo(entry);
             replacement.setGameProfile(
                     new UserProfile(profile.getUUID(), profile.getName(), skin.properties()));
-            entries.set(i, replacement);
-            changed = true;
+            if (replacements == null) replacements = new ArrayList<>(entries);
+            replacements.set(i, replacement);
         }
-        if (changed) {
-            packet.setEntries(entries);
+        if (replacements != null) {
+            packet.setEntries(replacements);
             event.markForReEncode(true);
         }
     }

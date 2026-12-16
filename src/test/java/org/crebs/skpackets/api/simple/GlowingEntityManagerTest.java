@@ -169,7 +169,6 @@ class GlowingEntityManagerTest {
         when(target.getType()).thenReturn(EntityType.ARMOR_STAND);
         when(target.isGlowing()).thenReturn(naturallyGlowing);
         World world = mock(World.class);
-        when(world.getEntities()).thenReturn(List.of(target));
         Player player1 = mock(Player.class);
         Player player2 = mock(Player.class);
         when(player1.getUniqueId()).thenReturn(player1Id);
@@ -201,6 +200,8 @@ class GlowingEntityManagerTest {
             bukkit.when(() -> Bukkit.getPlayer(player2Id)).thenReturn(player2);
             packets.when(PacketEvents::getAPI).thenReturn(api);
             entities.when(EntityLib::get).thenReturn(entityLib);
+            conversion.when(() -> SpigotConversionUtil.getEntityById(null, 42))
+                    .thenAnswer(call -> Bukkit.getWorlds().isEmpty() ? null : target);
             conversion.when(() -> SpigotConversionUtil.fromBukkitEntityType(EntityType.ARMOR_STAND))
                     .thenReturn(EntityTypes.ARMOR_STAND);
             conversion.when(() -> SpigotConversionUtil.getEntityMetadata(target)).thenReturn(

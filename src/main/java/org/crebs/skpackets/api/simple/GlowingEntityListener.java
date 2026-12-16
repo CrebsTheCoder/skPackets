@@ -39,6 +39,8 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 public class GlowingEntityListener implements PacketListener, Listener {
+    private static final int ENTITY_FLAGS_INDEX = 0;
+    private static final int GLOWING_FLAG = 0x40;
 
     @Override
     public void onPacketSend(@org.jetbrains.annotations.NotNull PacketSendEvent event) {
@@ -58,12 +60,12 @@ public class GlowingEntityListener implements PacketListener, Listener {
         var metadata = packet.getEntityMetadata();
         for (int i = 0; i < metadata.size(); i++) {
             var data = metadata.get(i);
-            if (data.getIndex() != 0 || !(data.getValue() instanceof Byte flags)) {
+            if (data.getIndex() != ENTITY_FLAGS_INDEX || !(data.getValue() instanceof Byte flags)) {
                 continue;
             }
-            if ((flags & 0x40) == 0) {
+            if ((flags & GLOWING_FLAG) == 0) {
                 var updated = new ArrayList<EntityData<?>>(metadata);
-                updated.set(i, new EntityData<>(0, EntityDataTypes.BYTE, (byte) (flags | 0x40)));
+                updated.set(i, new EntityData<>(ENTITY_FLAGS_INDEX, EntityDataTypes.BYTE, (byte) (flags | GLOWING_FLAG)));
                 packet.setEntityMetadata(updated);
                 event.markForReEncode(true);
             }

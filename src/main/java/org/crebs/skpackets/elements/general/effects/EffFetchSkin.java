@@ -88,7 +88,7 @@ public class EffFetchSkin extends AsyncEffect {
         if (!Changer.ChangerUtils.acceptsChange(
                 this.expression, Changer.ChangeMode.SET, Skin.class)) {
             Skript.error(
-                    this.expression.toString(null, Skript.debug()) + " cannot be set to a skin.");
+                    this.expression.toString(null, Skript.debug()) + " can't be set to a skin");
             return false;
         }
 
@@ -103,6 +103,8 @@ public class EffFetchSkin extends AsyncEffect {
         try {
             skin = SkinManager.getOfflinePlayer(name);
         } catch (IllegalStateException error) {
+            java.util.logging.Logger.getLogger(EffFetchSkin.class.getName())
+                    .log(java.util.logging.Level.WARNING, "Couldn't fetch player skin", error);
             return;
         }
 
@@ -111,8 +113,8 @@ public class EffFetchSkin extends AsyncEffect {
 
     @Override
     public String toString(@Nullable Event event, boolean debug) {
-        String name = this.nameExpr.getSingle(event);
+        String name = this.nameExpr.toString(event, debug);
         String store = this.expression.toString(event, debug);
-        return String.format("skin from player named %s and store it in %s", name, store);
+        return String.format("fetch skin for %s into %s", name, store);
     }
 }

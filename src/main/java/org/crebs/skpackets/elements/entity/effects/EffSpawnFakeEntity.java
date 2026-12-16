@@ -27,8 +27,6 @@ import ch.njol.util.Kleenean;
 
 import com.github.shanebeee.skr.Registration;
 
-import io.github.retrooper.packetevents.util.SpigotConversionUtil;
-
 import me.tofaa.entitylib.wrapper.WrapperEntity;
 
 import org.bukkit.Location;
@@ -84,10 +82,9 @@ public class EffSpawnFakeEntity extends Effect {
             return;
         }
 
-        com.github.retrooper.packetevents.protocol.world.Location peLoc =
-                SpigotConversionUtil.fromBukkitLocation(location);
+        if (entities.length == 0) return;
+        var manager = org.crebs.skpackets.SkPackets.getInstance().getPacketEntities();
         for (WrapperEntity entity : entities) {
-            var manager = org.crebs.skpackets.SkPackets.getInstance().getPacketEntities();
             if (manager.getEntity(entity.getEntityId()).isPresent()) {
                 manager.teleport(entity, location);
             } else {

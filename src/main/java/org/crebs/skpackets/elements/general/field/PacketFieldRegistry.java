@@ -52,14 +52,14 @@ public class PacketFieldRegistry extends BaseFieldRegistry<PacketTypeCommon, Pac
             FieldRegistrar registrar = SkBeeHook.registrar();
             if (registrar != null) {
                 this.registrars.add(registrar);
-                LogUtil.info("Hooked into SkBee NBT using NBT-API");
+                LogUtil.info("SkBee NBT support is on");
             }
         } catch (NoClassDefFoundError ignored) {
             LogUtil.error(
-                    "SkBee NBT API not found, skPackets elements depending on NBT will not be"
-                            + " registered");
+                    "Couldn't find SkBee's NBT API. Skipping"
+                            + " NBT syntax");
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to hook into SkBee NBT", e);
+            throw new IllegalStateException("Couldn't hook into SkBee NBT", e);
         }
     }
 

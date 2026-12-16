@@ -126,11 +126,11 @@ public final class FieldValues {
 
                 if (!isCompatible) {
                     reportError.accept(
-                            "Cannot set the " + kind + " field '"
+                            "Can't set " + kind + " field '"
                                     + accessor.name()
                                     + "' to a value of type "
-                                    + newValue.getClass().getSimpleName()
-                                    + ". Expected type: "
+                                    + (newValue == null ? "null" : newValue.getClass().getSimpleName())
+                                    + ". Expected: "
                                     + expected.getSimpleName());
                     continue;
                 }

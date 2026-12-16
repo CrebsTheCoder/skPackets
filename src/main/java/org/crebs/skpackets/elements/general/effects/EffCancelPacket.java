@@ -66,7 +66,7 @@ public class EffCancelPacket extends Effect {
             Kleenean isDelayed,
             SkriptParser.ParseResult parseResult) {
         if (!getParser().isCurrentEvent(PacketSendOrReceiveEvent.class)) {
-            Skript.error("You can only cancel packets inside of a packet event.");
+            Skript.error("Cancel packets inside a packet event");
             return false;
         }
 
@@ -78,11 +78,11 @@ public class EffCancelPacket extends Effect {
             Skript.error(
                     "Can't cancel packets in a "
                             + (way == null ? "unknown" : way.toString().toLowerCase(Locale.ENGLISH))
-                            + " processed event, the packets have already been processed at that"
-                            + " point. Use a netty processed event instead.");
+                            + " processed event."
+                            + " Use a netty processed event instead.");
             return false;
         } else if (data.getPriority() == PacketListenerPriority.MONITOR) {
-            Skript.error("You can't alter packets when using the \"monitor\" listening priority.");
+            Skript.error("Can't change packets at \"monitor\" priority");
             return false;
         }
 

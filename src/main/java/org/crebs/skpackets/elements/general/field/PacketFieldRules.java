@@ -55,7 +55,7 @@ final class PacketFieldRules {
 
     private static EntityMeta readMetadata(WrapperPlayServerEntityMetadata packet) {
         EntityType type = EntityTracker.getType(packet.getEntityId());
-        if (type == null) throw new IllegalStateException("Failed to find entity type of entity with id " + packet.getEntityId());
+        if (type == null) throw new IllegalStateException("Couldn't find the type for entity ID " + packet.getEntityId());
         EntityMeta meta = EntityMeta.createMeta(packet.getEntityId(), type);
         meta.readPacket(packet);
         return meta;

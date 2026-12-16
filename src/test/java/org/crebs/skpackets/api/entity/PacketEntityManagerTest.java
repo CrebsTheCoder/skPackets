@@ -28,6 +28,48 @@ class PacketEntityManagerTest {
     static void bootstrap() { PacketEventsTestBootstrap.initialize(); }
 
     @Test
+    void failedSpawn() {
+        try (Fixture f = new Fixture()) {
+            WrapperEntity entity = mock(WrapperEntity.class);
+            UUID uuid = UUID.randomUUID();
+            when(entity.getUuid()).thenReturn(uuid);
+            when(entity.getEntityId()).thenReturn(1);
+            when(entity.isSpawned()).thenReturn(true);
+            RuntimeException failure = new IllegalStateException("spawn failed");
+            doThrow(failure).when(entity).spawn(any());
+            Location location = new Location(f.world, 0, 64, 0);
+
+            assertSame(failure, assertThrows(IllegalStateException.class,
+                    () -> f.manager.spawn(entity, location, List.of(f.player), true)));
+            assertTrue(f.manager.getEntity(1).isEmpty());
+            assertTrue(f.manager.getEntity(uuid).isEmpty());
+            verify(entity).remove();
+            f.manager.onChunkLoad(new PlayerChunkLoadEvent(f.chunk(0, 0), f.player));
+            f.manager.onJoin(new PlayerJoinEvent(f.player, (net.kyori.adventure.text.Component) null));
+            f.runTasks();
+            verify(entity, never()).addViewer(any(UUID.class));
+        }
+    }
+
+    @Test
+    void duplicateUuid() {
+        try (Fixture f = new Fixture()) {
+            WrapperEntity original = f.spawn(1, 0, 0, f.player, true);
+            UUID uuid = original.getUuid();
+            WrapperEntity duplicate = mock(WrapperEntity.class);
+            when(duplicate.getEntityId()).thenReturn(2);
+            when(duplicate.getUuid()).thenReturn(uuid);
+            Location location = new Location(f.world, 0, 64, 0);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> f.manager.spawn(duplicate, location, List.of(f.player), true));
+            assertSame(original, f.manager.getEntity(uuid).orElseThrow());
+            assertTrue(f.manager.getEntity(2).isEmpty());
+            verify(duplicate, never()).spawn(any());
+        }
+    }
+
+    @Test
     void chunkDeliveryTouchesOnlyItsEntitiesAndAuthorizedViewers() {
         try (Fixture f = new Fixture()) {
             when(f.player.isChunkSent(anyLong())).thenReturn(false);

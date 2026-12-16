@@ -28,6 +28,9 @@ import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.bukkit.entity.EntityUtils;
 import org.skriptlang.skript.lang.entry.EntryContainer;
+import org.skriptlang.skript.lang.converter.Converters;
+
+import java.lang.reflect.Array;
 import java.util.*;
 
 public final class FieldSections {
@@ -35,7 +38,7 @@ public final class FieldSections {
 
     public static org.bukkit.entity.@Nullable EntityType entityType(Expression<?> expression) {
         if (!(expression instanceof Literal<?> literal)) {
-            Skript.error("The entity type needs to be a literal");
+            Skript.error("Write the entity type directly here");
             return null;
         }
         return literal.getSingle() instanceof EntityData<?> data
@@ -66,18 +69,18 @@ public final class FieldSections {
                     || expected.isAssignableFrom(expression.getReturnType()))
                     ? expression : expression.getConvertedExpression(baseType);
             if (converted == null) {
-                Skript.error("The value for '" + field.name() + "' must be of type "
+                Skript.error("'" + field.name() + "' needs a "
                         + expected.getSimpleName() + ".");
                 return false;
             }
             if (requireSingle && !expected.isArray() && !converted.isSingle()) {
-                Skript.error("The value for '" + field.name() + "' must be a single value.");
+                Skript.error("'" + field.name() + "' takes one value");
                 return false;
             }
             expressions.put(field.name(), converted);
         }
         if (missing.isEmpty()) return true;
-        Skript.error("Missing required entries for " + description + ": " + String.join(", ", missing));
+        Skript.error("Missing entries for " + description + ": " + String.join(", ", missing));
         return false;
     }
 
@@ -91,26 +94,12 @@ public final class FieldSections {
         for (var field : schema.accessors()) {
             Expression<?> expression = expressions.get(field.name());
             if (expression == null) continue;
+            Class<?> expected = field.expectedType();
             Object value;
-            if (field.expectedType().isArray() || !expression.isSingle()) {
-                Object[] array = expression.getArray(event);
-                if (field.expectedType().isArray()) {
-                    Object input = array.length == 1 && array[0] != null && array[0].getClass().isArray()
-                            ? array[0] : array;
-                    int length = java.lang.reflect.Array.getLength(input);
-                    Object typed = java.lang.reflect.Array.newInstance(field.expectedType().getComponentType(), length);
-                    for (int i = 0; i < length; i++) {
-                        Object element = java.lang.reflect.Array.get(input, i);
-                        Class<?> component = field.expectedType().getComponentType();
-                        if (element != null && !component.isInstance(element))
-                            element = org.skriptlang.skript.lang.converter.Converters.convert(element, component);
-                        if (element == null) throw new IllegalArgumentException("Invalid element for packet field '" + field.name() + "'.");
-                        java.lang.reflect.Array.set(typed, i, element);
-                    }
-                    value = typed;
-                } else value = array;
+            if (expected.isArray()) {
+                value = convertArray(expression.getArray(event), expected.getComponentType(), field.name());
             } else {
-                value = expression.getSingle(event);
+                value = expression.isSingle() ? expression.getSingle(event) : expression.getArray(event);
             }
             if (value == null) {
                 if (!field.isOptional()) return null;
@@ -120,4 +109,22 @@ public final class FieldSections {
         }
         return constructor.apply(new ConstructionContext<>(type, schema.accessors(), values));
     }
+    private static Object convertArray(Object[] values, Class<?> component, String field) {
+        Object input = values.length == 1 && values[0] != null && values[0].getClass().isArray()
+                ? values[0] : values;
+        int length = Array.getLength(input);
+        Object result = Array.newInstance(component, length);
+        for (int i = 0; i < length; i++) {
+            Object element = Array.get(input, i);
+            if (element != null && !component.isInstance(element)) {
+                element = Converters.convert(element, component);
+            }
+            if (element == null) {
+                throw new IllegalArgumentException("Invalid value in packet field '" + field + "'.");
+            }
+            Array.set(result, i, element);
+        }
+        return result;
+    }
+
 }

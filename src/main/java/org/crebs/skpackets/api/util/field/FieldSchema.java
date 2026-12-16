@@ -41,10 +41,17 @@ public record FieldSchema<K, O>(
 
     public static <K, O> String describe(
             Iterable<FieldSchema<K, O>> schemas, java.util.function.Function<K, String> name) {
+        return describe(schemas, name, true);
+    }
+
+    public static <K, O> String describe(
+            Iterable<FieldSchema<K, O>> schemas, java.util.function.Function<K, String> name, boolean examples) {
         StringBuilder description = new StringBuilder("### Available Packets and their fields\n\n");
         List<FieldSchema<K, O>> sorted = new ArrayList<>();
         schemas.forEach(sorted::add);
         sorted.sort(java.util.Comparator.comparing(schema -> name.apply(schema.type())));
+        if (examples && sorted.stream().anyMatch(schema -> !schema.accessors().isEmpty()))
+            description.append("Examples show required fields and one nested builder. Set placeholder variables using the field types. Match the recipient's protocol and connection state.\n\n");
         for (var schema : sorted) {
             String fields = schema.getReadableFields();
             description.append("* **").append(name.apply(schema.type())).append("**");
@@ -54,6 +61,12 @@ public record FieldSchema<K, O>(
                 description.append(" fields:\n\n  <details>\n  <summary>View fields</summary>\n\n");
                 for (String line : fields.split("\n")) description.append("  ").append(line).append("\n");
                 description.append("\n  </details>\n\n");
+                if (!examples) continue;
+                description.append("  <details>\n  <summary>View example</summary>\n\n");
+                description.append("  ```skript\n");
+                for (String line : schema.getExample(name.apply(schema.type())).split("\n"))
+                    description.append("  ").append(line).append("\n");
+                description.append("  ```\n\n  </details>\n\n");
             }
         }
         return description.toString();
@@ -90,19 +103,6 @@ public record FieldSchema<K, O>(
                         + (f.isOptional() ? " (optional)" : " (required)")).collect(java.util.stream.Collectors.joining(", "))
                         : ": choose one of the builders below."));
                 describeNested(shape, fieldStrings, "    ", new java.util.HashSet<>(java.util.Set.of(accessor.nativeType())), 0);
-                fieldStrings.add("  - Nested syntax template (replace variables with values of the types above):");
-                fieldStrings.add("    ```skript");
-                fieldStrings.add("    " + accessor.name() + ":");
-                String indent = "        ";
-                if (org.crebs.skpackets.elements.general.field.PacketRecords.isList(accessor.nativeType())) {
-                    fieldStrings.add(indent + "first:");
-                    indent += "    ";
-                }
-                var example = shape.alternatives().isEmpty() ? shape : shape.alternatives().getFirst();
-                if (example.fields().isEmpty()) fieldStrings.add(indent + "# No entries: builds the empty variant.");
-                for (var field : example.fields()) if (!field.isOptional())
-                    fieldStrings.add(indent + field.name() + ": {_" + field.name().replace(' ', '_') + "}");
-                fieldStrings.add("    ```");
             } else if (valueType == org.crebs.skpackets.elements.general.field.PacketValue.class) {
                 fieldStrings.add("  - No nested builder: copy a compatible value from an existing packet or use reflect.");
             }
@@ -110,11 +110,61 @@ public record FieldSchema<K, O>(
         return String.join("\n", fieldStrings);
     }
 
+    public String getExample(String packetName) {
+        List<String> lines = new ArrayList<>();
+        lines.add("set {_packet} to a new " + packetName + ":");
+        boolean required = false;
+        for (var field : accessors) {
+            if (field.isOptional()) continue;
+            required = true;
+            exampleField(field, lines, "    ", new java.util.HashSet<>(), 0);
+        }
+        if (!required) {
+            lines.set(0, "set {_packet} to a new " + packetName);
+            lines.add("# All fields are optional.");
+        }
+        return String.join("\n", lines);
+    }
+
+    private static void exampleField(FieldAccessor<?, ?> field, List<String> lines, String indent,
+                                     java.util.Set<java.lang.reflect.Type> visited, int depth) {
+        var shape = org.crebs.skpackets.elements.general.field.PacketRecords.shape(field.nativeType());
+        String variable = field.name().equals("vector") ? "vec" : field.name().replaceAll("[^a-zA-Z0-9]+", "_");
+        if (shape == null || depth >= 12 || visited.contains(field.nativeType())) {
+            lines.add(indent + field.name() + ": {_" + variable + "} # "
+                    + fieldTypeName(field.nativeType(), field.expectedType()));
+            return;
+        }
+        var selected = shape.alternatives().isEmpty() ? shape : shape.alternatives().getFirst();
+        // PacketEvents still lists older chat formats, but the example should use the current one
+        for (var alternative : shape.alternatives())
+            if (alternative.fields().stream().anyMatch(f -> f.name().equals("v1 21 5"))) selected = alternative;
+        lines.add(indent + field.name() + ":");
+        String childIndent = indent + "    ";
+        if (org.crebs.skpackets.elements.general.field.PacketRecords.isList(field.nativeType())) {
+            lines.add(childIndent + "first:");
+            childIndent += "    ";
+        }
+        var next = new java.util.HashSet<>(visited);
+        next.add(field.nativeType());
+        boolean required = false;
+        for (var child : selected.fields()) {
+            if (child.isOptional()) continue;
+            required = true;
+            if (selected.fields().size() == 1 && (child.expectedType() == boolean.class || child.expectedType() == Boolean.class)) {
+                lines.add(childIndent + child.name() + ": true");
+            } else {
+                exampleField(child, lines, childIndent, next, depth + 1);
+            }
+        }
+        if (!required) lines.add(childIndent + "# Defaults");
+    }
+
     private static void describeNested(org.crebs.skpackets.elements.general.field.PacketRecords.Shape shape,
                                        List<String> lines, String indent, java.util.Set<java.lang.reflect.Type> visited, int depth) {
         var alternatives = shape.alternatives().isEmpty() ? List.of(shape) : shape.alternatives();
         if (alternatives.size() > 1)
-            lines.add(indent + "Builders are alternatives: supply fields for one builder. Equally suitable choices are rejected.");
+            lines.add(indent + "Choose one builder:");
         int index = 0;
         for (var alternative : alternatives) {
             if (alternatives.size() > 1) lines.add(indent + "- Builder " + (++index) + ":");
@@ -137,7 +187,7 @@ public record FieldSchema<K, O>(
                 if (org.crebs.skpackets.elements.general.field.PacketArguments.expressionType(raw) == String.class
                         && com.github.retrooper.packetevents.protocol.mapper.MappedEntity.class.isAssignableFrom(raw))
                     lines.add(indent + "    - Use a quoted namespaced registry key: unknown keys are rejected.");
-                if (depth >= 3 || visited.contains(field.nativeType())) continue;
+                if (depth >= 1 || visited.contains(field.nativeType())) continue;
                 var nested = org.crebs.skpackets.elements.general.field.PacketRecords.shape(field.nativeType());
                 if (nested != null) {
                     var next = new java.util.HashSet<>(visited);

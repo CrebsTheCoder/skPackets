@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "org.crebs"
-version = "1.0.4"
+version = "1.0.5"
 
 val mockitoAgent by configurations.creating
 
@@ -55,7 +55,7 @@ dependencies {
     compileOnly("com.github.SkriptLang:Skript:2.17.1") {
         isTransitive = false
     }
-    compileOnly("com.github.retrooper:packetevents-spigot:2.14.0") {
+    compileOnly("com.github.retrooper:packetevents-spigot:2.15.1") {
         exclude(group = "io.netty")
     }
 }

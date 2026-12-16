@@ -91,8 +91,9 @@ public class PlayerSkinManager {
 
         Map<UUID, DisplayedSkin> targetMap =
                 skinMap.computeIfAbsent(target.getUniqueId(), k -> new ConcurrentHashMap<>());
-        for (Player Viewer : viewers) {
-            targetMap.put(Viewer.getUniqueId(), new DisplayedSkin(skin, persistent));
+        DisplayedSkin displayed = new DisplayedSkin(skin, persistent);
+        for (Player viewer : viewers) {
+            targetMap.put(viewer.getUniqueId(), displayed);
         }
 
         updateSkin(target, viewers);
@@ -110,7 +111,7 @@ public class PlayerSkinManager {
 
     private static @Nullable DisplayedSkin getDisplayedSkin(UUID targetId, UUID viewerId) {
         Map<UUID, DisplayedSkin> viewers = skinMap.get(targetId);
-        DisplayedSkin override = viewers == null ? null : viewers.get(viewerId);
+        DisplayedSkin override = viewers == null || viewerId == null ? null : viewers.get(viewerId);
         return override != null ? override : globalSkinMap.get(targetId);
     }
 
@@ -124,13 +125,14 @@ public class PlayerSkinManager {
     private static void updateSkin(Player target, Collection<? extends Player> viewers) {
         if (!target.isOnline() || PacketEvents.getAPI().getPlayerManager().getUser(target) == null)
             return;
+        Set<Player> trackedBy = target.getTrackedBy();
         for (Player viewer : new HashSet<>(viewers)) {
             if (!viewer.isOnline() || !viewer.canSee(target)) continue;
             send(viewer, new WrapperPlayServerPlayerInfoRemove(target.getUniqueId()));
             reRegisterProfile(target, viewer);
             if (viewer.equals(target)) {
                 PlayerSkinRefresh.request(target);
-            } else if (target.getTrackedBy().contains(viewer)) {
+            } else if (trackedBy.contains(viewer)) {
                 send(viewer, new WrapperPlayServerDestroyEntities(target.getEntityId()));
                 send(
                         viewer,

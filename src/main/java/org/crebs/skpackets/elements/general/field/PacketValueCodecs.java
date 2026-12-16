@@ -181,13 +181,13 @@ final class PacketValueCodecs {
 
     private static com.github.retrooper.packetevents.protocol.item.type.ItemType itemType(ItemType value, String name) {
         org.bukkit.inventory.ItemStack item = value.getRandom();
-        if (item == null) throw new IllegalArgumentException("Packet field '" + name + "' requires an item type that can produce an item.");
+        if (item == null) throw new IllegalArgumentException("Packet field '" + name + "' needs a type that can produce an item");
         return SpigotConversionUtil.fromBukkitItemMaterial(item.getType());
     }
 
     @FunctionalInterface
     private interface TextParser<P> {
-        P parse(String value) throws Exception;
+        P parse(String value) throws java.security.NoSuchAlgorithmException, java.security.spec.InvalidKeySpecException;
     }
 
     private static <P> PacketValueCodec<P, String> text(Class<P> type,
@@ -195,11 +195,17 @@ final class PacketValueCodecs {
         return new PacketValueCodec<>(type, String.class, reader, (value, name) -> {
             try {
                 return parser.parse(value);
-            } catch (Exception exception) {
-                throw new IllegalArgumentException("Invalid " + PacketValueTypes.label(type)
-                        + " for packet field '" + name + "': " + exception.getMessage(), exception);
+            } catch (java.security.NoSuchAlgorithmException exception) {
+                throw new IllegalStateException("Missing RSA key factory", exception);
+            } catch (java.security.spec.InvalidKeySpecException | RuntimeException exception) {
+                throw invalidText(type, name, exception);
             }
         });
+    }
+
+    private static IllegalArgumentException invalidText(Class<?> type, String name, Exception exception) {
+        return new IllegalArgumentException("Invalid " + PacketValueTypes.label(type)
+                + " for packet field '" + name + "': " + exception.getMessage(), exception);
     }
 
     private static <P extends com.github.retrooper.packetevents.protocol.mapper.MappedEntity>
@@ -244,9 +250,9 @@ final class PacketValueCodecs {
     }
 
     private static org.bukkit.block.BlockFace absoluteFace(Direction value) {
-        if (value.isRelative()) throw new IllegalArgumentException("Packet directions must be absolute, such as north or up.");
+        if (value.isRelative()) throw new IllegalArgumentException("Use an absolute direction like north or up");
         Vector vector = value.getDirection();
-        if (vector.lengthSquared() == 0) throw new IllegalArgumentException("A packet direction cannot be zero.");
+        if (vector.lengthSquared() == 0) throw new IllegalArgumentException("Packet direction can't be zero");
         return Direction.toNearestCartesianBlockFace(vector);
     }
 

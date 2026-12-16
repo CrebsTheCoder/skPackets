@@ -15,6 +15,7 @@ import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
+import org.crebs.skpackets.api.util.ConversionUtil;
 import org.joml.Quaternionf;
 
 import java.util.Arrays;
@@ -230,7 +231,7 @@ public enum PacketEntityField {
         if (!supports(entity)) {
             throw new IllegalArgumentException(
                     aliases.getFirst()
-                            + " is not available for "
+                            + " isn't available for "
                             + entity.getEntityType().getName());
         }
     }
@@ -306,7 +307,7 @@ public enum PacketEntityField {
     private static Component textComponent(Object value) {
         if (value instanceof Component component) return component;
         if (value instanceof String text) return Component.text(text);
-        throw new IllegalArgumentException("Text metadata requires String or Component");
+        throw new IllegalArgumentException("Text metadata needs a String or Component");
     }
 
     public void reset(WrapperEntity entity) {
@@ -324,11 +325,11 @@ public enum PacketEntityField {
                 (kind == Kind.TEXT || kind == Kind.OPTIONAL_TEXT) && value instanceof Component;
         if (!valueType.isInstance(value) && !component) {
             throw new IllegalArgumentException(
-                    aliases.getFirst() + " requires " + valueType.getSimpleName());
+                    aliases.getFirst() + " needs " + valueType.getSimpleName());
         }
         if (flag != null) {
             if (!(value instanceof Boolean enabled)) {
-                throw new IllegalArgumentException(aliases.getFirst() + " requires Boolean");
+                throw new IllegalArgumentException(aliases.getFirst() + " needs Boolean");
             }
             entity.setFlag(flag, enabled);
             return;
@@ -359,16 +360,7 @@ public enum PacketEntityField {
                                 finiteFloat(v.getY()),
                                 finiteFloat(v.getZ()));
                     }
-                    case QUATERNION -> {
-                        Quaternionf q = (Quaternionf) value;
-                        if (!q.isFinite() || q.lengthSquared() == 0) {
-                            throw new IllegalArgumentException(
-                                    "Rotation must be a finite nonzero quaternion");
-                        }
-                        Quaternionf normalized = new Quaternionf(q).normalize();
-                        yield new Quaternion4f(
-                                normalized.x, normalized.y, normalized.z, normalized.w);
-                    }
+                    case QUATERNION -> normalizeQuaternion((Quaternionf) value);
                     case ITEM -> SpigotConversionUtil.fromBukkitItemStack((ItemStack) value);
                     case BLOCK -> SpigotConversionUtil.fromBukkitBlockData((BlockData) value);
                     case BILLBOARD -> enumValue(BillboardConstraints.class, (String) value);
@@ -377,7 +369,7 @@ public enum PacketEntityField {
                         String alignment = ((String) value).toLowerCase(Locale.ROOT);
                         if (!List.of("left", "right", "center").contains(alignment)) {
                             throw new IllegalArgumentException(
-                                    "Alignment must be left, right or center");
+                                    "Use left, right or center for alignment");
                         }
                         boolean notify = entity.isNotifyingChanges();
                         entity.setNotifyAboutChanges(false);
@@ -398,9 +390,22 @@ public enum PacketEntityField {
         }
     }
 
+    private static Quaternion4f normalizeQuaternion(Quaternionf quaternion) {
+        double x = quaternion.x;
+        double y = quaternion.y;
+        double z = quaternion.z;
+        double w = quaternion.w;
+        double length = Math.sqrt(x * x + y * y + z * z + w * w);
+        if (!Double.isFinite(length) || length == 0) {
+            throw new IllegalArgumentException("Use a finite quaternion that isn't zero");
+        }
+        return new Quaternion4f((float) (x / length), (float) (y / length),
+                (float) (z / length), (float) (w / length));
+    }
+
     private Object normalize(Object value) {
         if (value instanceof ch.njol.skript.util.Timespan time && valueType == Number.class)
-            return org.crebs.skpackets.api.util.ConversionUtil.toTicks(time);
+            return ConversionUtil.toTicks(time);
         if (value instanceof ch.njol.skript.aliases.ItemType item && kind == Kind.ITEM)
             return item.getRandom();
         if (value instanceof ch.njol.skript.util.Color color
@@ -439,7 +444,7 @@ public enum PacketEntityField {
         Object value = get(entity);
         Class<?> type = metaValueType();
         if (type == ch.njol.skript.util.Timespan.class)
-            return org.crebs.skpackets.api.util.ConversionUtil.toTimespan(
+            return ConversionUtil.toTimespan(
                     ((Number) value).longValue());
         if (type == ch.njol.skript.util.Color.class)
             return ch.njol.skript.util.ColorRGB.fromBukkitColor(
@@ -470,22 +475,24 @@ public enum PacketEntityField {
     }
 
     private int integer(Number value) {
-        double number = value.doubleValue();
         boolean color = this == BACKGROUND_COLOR || this == GLOW_COLOR;
         long max = color ? 0xffffffffL : Integer.MAX_VALUE;
-        if (!Double.isFinite(number)
-                || number != Math.rint(number)
-                || number < Integer.MIN_VALUE
-                || number > max) {
-            throw new IllegalArgumentException(aliases.getFirst() + " requires a 32-bit integer");
+        long number;
+        try {
+            number = ConversionUtil.toLongExact(value);
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            throw new IllegalArgumentException(aliases.getFirst() + " needs a 32-bit integer", invalid);
         }
-        int result = (int) value.longValue();
+        if (number < Integer.MIN_VALUE || number > max) {
+            throw new IllegalArgumentException(aliases.getFirst() + " needs a 32-bit integer");
+        }
+        int result = (int) number;
         if (this == TELEPORT_DURATION && (result < 0 || result > 59)) {
             throw new IllegalArgumentException("Teleport duration must be 0 to 59 ticks");
         }
         if ((this == FROZEN_TIME || this == TRANSFORM_DURATION || this == LINE_WIDTH)
                 && result < 0) {
-            throw new IllegalArgumentException(aliases.getFirst() + " cannot be negative");
+            throw new IllegalArgumentException(aliases.getFirst() + " can't be negative");
         }
         if (this == BRIGHTNESS && result != -1 && (result < 0 || (result & ~0xF000F0) != 0)) {
             throw new IllegalArgumentException(
@@ -498,7 +505,7 @@ public enum PacketEntityField {
     private static float finiteFloat(Number value) {
         float number = value.floatValue();
         if (!Float.isFinite(number)) {
-            throw new IllegalArgumentException("Value must be a finite number");
+            throw new IllegalArgumentException("Use a finite number");
         }
         return number;
     }

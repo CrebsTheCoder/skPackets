@@ -63,38 +63,38 @@ public final class PacketFieldSections {
     private static Expression<?> nested(Type type, SectionNode section, String name) {
         PacketRecords.Shape shape = PacketRecords.shape(type);
         if (shape == null) {
-            error("Packet field '" + name + "' does not support nested entries. Use a value copied from a packet.");
+            error("Packet field '" + name + "' doesn't take nested entries. Copy a value from a packet instead.");
             return null;
         }
-        List<Map<String, Expression<?>>> records = new ArrayList<>();
-        if (PacketRecords.isList(type)) {
+        List<ParsedRecord> records = new ArrayList<>();
+        boolean list = PacketRecords.isList(type);
+        if (list) {
             Set<String> labels = new HashSet<>();
             for (var node : section) {
                 if (node.isVoid()) continue;
                 if (!(node instanceof SectionNode child)) {
-                    error("'" + name + "' requires a section per list entry."); return null;
+                    error("'" + name + "' needs a section for each list entry"); return null;
                 }
                 String label = child.getKey();
                 if (label == null) {
-                    error("List entries in '" + name + "' require a label."); return null;
+                    error("List entries in '" + name + "' need a label"); return null;
                 }
                 if (!labels.add(label.toLowerCase(Locale.ROOT))) {
                     error("Duplicate list entry in '" + name + "': " + label); return null;
                 }
-                Map<String, Expression<?>> record = new LinkedHashMap<>();
-                if (!parseSelected(shape, child, record, name + "." + label)) return null;
+                ParsedRecord record = parseSelected(shape, child, name + "." + label);
+                if (record == null) return null;
                 records.add(record);
             }
         } else {
-            Map<String, Expression<?>> record = new LinkedHashMap<>();
-            if (!parseSelected(shape, section, record, name)) return null;
+            ParsedRecord record = parseSelected(shape, section, name);
+            if (record == null) return null;
             records.add(record);
         }
-        return new RecordsExpression(shape, records, !PacketRecords.isList(type));
+        return new RecordsExpression(records, !list);
     }
 
-    private static boolean parseSelected(PacketRecords.Shape shape, SectionNode section,
-                                         Map<String, Expression<?>> record, String name) {
+    private static ParsedRecord parseSelected(PacketRecords.Shape shape, SectionNode section, String name) {
         Set<String> supplied = new HashSet<>();
         for (var node : section) {
             if (node.isVoid() || node.getKey() == null) continue;
@@ -103,37 +103,43 @@ public final class PacketFieldSections {
             supplied.add(key.toLowerCase(Locale.ROOT));
         }
         try {
-            return parse(shape.select(supplied, name).fields(), section, record, name);
+            var selected = shape.select(supplied, name);
+            Map<String, Expression<?>> expressions = new LinkedHashMap<>();
+            if (!parse(selected.fields(), section, expressions, name)) return null;
+            var schema = new FieldSchema<String, Object>(name, selected.fields(), context -> {
+                Map<String, Object> fields = new LinkedHashMap<>();
+                for (var field : selected.fields()) {
+                    Object value = context.getOptional(field.name(), Object.class);
+                    if (value != null) fields.put(field.name(), value);
+                }
+                return new PacketValue(new PacketRecord(fields));
+            });
+            return new ParsedRecord(schema, expressions);
         } catch (IllegalArgumentException exception) {
-            return error(exception.getMessage());
+            error(exception.getMessage());
+            return null;
         }
     }
 
     private static boolean error(String message) { Skript.error(message); return false; }
 
+    private record ParsedRecord(FieldSchema<String, Object> schema, Map<String, Expression<?>> expressions) {}
+
     private static final class RecordsExpression extends SimpleExpression<PacketValue> {
-        private final PacketRecords.Shape shape;
-        private final List<Map<String, Expression<?>>> records;
+        private final List<ParsedRecord> records;
         private final boolean single;
-        RecordsExpression(PacketRecords.Shape shape, List<Map<String, Expression<?>>> records, boolean single) {
-            this.shape = shape; this.records = records; this.single = single;
+        RecordsExpression(List<ParsedRecord> records, boolean single) {
+            this.records = List.copyOf(records);
+            this.single = single;
         }
         @Override public boolean init(Expression<?>[] expressions, int pattern, Kleenean delayed, SkriptParser.ParseResult result) { return true; }
         @Override protected PacketValue[] get(Event event) {
             List<PacketValue> values = new ArrayList<>();
             for (var record : records) {
-                var selected = shape.select(record.keySet(), "nested packet value");
-                var schema = new FieldSchema<String, Object>("nested packet value", selected.fields(), context -> {
-                    Map<String, Object> fields = new LinkedHashMap<>();
-                    for (var field : selected.fields()) {
-                        Object value = context.getOptional(field.name(), Object.class);
-                        if (value != null) fields.put(field.name(), value);
-                    }
-                    return new PacketValue(new PacketRecord(fields));
-                });
-                Object value = FieldSections.create(schema, "nested packet value", record, event, Map.of());
-                if (value == null) throw new IllegalArgumentException("A required nested packet entry evaluated to no value.");
-                values.add((PacketValue)value);
+                var schema = record.schema();
+                Object value = FieldSections.create(schema, schema.type(), record.expressions(), event, Map.of());
+                if (value == null) throw new IllegalArgumentException("A required entry is empty in '" + schema.type() + "'");
+                values.add((PacketValue) value);
             }
             return values.toArray(PacketValue[]::new);
         }

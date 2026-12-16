@@ -1,5 +1,7 @@
 package org.crebs.skpackets.elements.general.field;
 
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetTitleText;
+import net.kyori.adventure.text.Component;
 import org.crebs.skpackets.api.util.field.FieldAccessor;
 import org.junit.jupiter.api.Test;
 import java.util.*;
@@ -55,8 +57,21 @@ class PacketBuilderSelectionTest {
         var shape = PacketValueDiscovery.discover(com.github.retrooper.packetevents.protocol.player.UserProfile.class);
         var uuid = UUID.randomUUID();
         var profile = (com.github.retrooper.packetevents.protocol.player.UserProfile)
-                shape.factory().apply(Map.of("uuid", uuid, "name", "Builder"));
+                shape.factory().apply(Map.of("uuid", uuid, "name", "Maxsinger"));
         assertEquals(uuid, profile.getUUID());
-        assertEquals("Builder", profile.getName());
+        assertEquals("Maxsinger", profile.getName());
+    }
+
+    @Test void resolvesWrapperOverloads() {
+        var title = PacketConstructor.find(WrapperPlayServerSetTitleText.class);
+        assertArrayEquals(new Class<?>[]{Component.class}, title.method().getParameterTypes());
+
+        var error = assertThrows(IllegalStateException.class, () -> PacketConstructor.find(AmbiguousWrapper.class));
+        assertTrue(error.getMessage().contains("Ambiguous PacketEvents constructors"));
+    }
+
+    public static class AmbiguousWrapper {
+        public AmbiguousWrapper(String value) {}
+        public AmbiguousWrapper(int value) {}
     }
 }

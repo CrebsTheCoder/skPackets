@@ -1,8 +1,8 @@
-# You can set this to false if you don't want to give me stats :(, I'd be sad, but I understand.
+# set this to false if you don't want to share bStats data
 bstats: true
 
-# Check the latest release.
-update-checker: #Only checks when server starts
+# only checks for updates at startup
+update-checker:
   enabled: true
-  # Notify players with skpackets.update.check
+  # tell players with skpackets.update.check when they join
   notify-on-join: true

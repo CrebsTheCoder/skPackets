@@ -190,6 +190,23 @@ class FakeBlockManagerTest {
     }
 
     @Test
+    void oneShotInUnsentChunk() {
+        try (Fixture f = new Fixture()) {
+            var location = f.pos(0, 0, 0);
+            when(f.player.isChunkSent(0L)).thenReturn(false);
+            f.manager.show(f.player, location, f.data, true);
+            assertTrue(f.blockUpdate(0, 0, 0));
+
+            f.manager.show(f.player, location, f.data, false);
+            assertFalse(f.blockUpdate(0, 0, 0));
+            when(f.player.isChunkSent(0L)).thenReturn(true);
+            f.manager.reset(f.player, location);
+            assertTrue(f.sent.isEmpty());
+            verify(f.world, never()).getBlockAt(anyInt(), anyInt(), anyInt());
+        }
+    }
+
+    @Test
     void bulkVisibilityIsCheckedOncePerChunkAndDuplicatePositionsAreSentOnce() {
         try (Fixture f = new Fixture()) {
             List<Location> positions = new ArrayList<>();

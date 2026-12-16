@@ -100,7 +100,7 @@ public final class EffFakeInventorySlot extends Effect {
                         || number != Math.rint(number)
                         || number < 0
                         || number > Integer.MAX_VALUE) {
-                    Skript.error("Fake inventory slots require nonnegative whole numbers.");
+                    Skript.error("Use a whole slot number of 0 or higher");
                     continue;
                 }
                 try {

@@ -5,7 +5,7 @@ import org.jspecify.annotations.NonNull;
 public record Vector2(double x, double y) {
     public Vector2 {
         if (!Double.isFinite(x) || !Double.isFinite(y))
-            throw new IllegalArgumentException("Vector2 coordinates must be finite numbers.");
+            throw new IllegalArgumentException("Use finite numbers for x and y");
     }
 
     @Override public @NonNull String toString() { return "x: " + format(x) + ", y: " + format(y); }

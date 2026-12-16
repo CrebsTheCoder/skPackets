@@ -56,20 +56,27 @@ public class EntityTracker implements PacketListener {
     }
 
     public static EntityType getType(int entityId) {
-        Map<EntityType, Integer> frequencies = new HashMap<>();
-        int maxCount = 0;
+        Map<EntityType, Integer> frequencies = null;
         EntityType mostFrequent = null;
+        int maxCount = 0;
 
         for (Map<Integer, EntityType> playerMap : PLAYER_ENTITIES.values()) {
             EntityType type = playerMap.get(entityId);
-            if (type != null) {
-                int count = frequencies.getOrDefault(type, 0) + 1;
-                frequencies.put(type, count);
-
-                if (count > maxCount) {
-                    maxCount = count;
+            if (type == null) continue;
+            if (frequencies == null) {
+                if (mostFrequent == null || mostFrequent.equals(type)) {
                     mostFrequent = type;
+                    maxCount++;
+                    continue;
                 }
+                frequencies = new HashMap<>();
+                frequencies.put(mostFrequent, maxCount);
+            }
+
+            int count = frequencies.merge(type, 1, Integer::sum);
+            if (count > maxCount) {
+                mostFrequent = type;
+                maxCount = count;
             }
         }
 
@@ -79,29 +86,29 @@ public class EntityTracker implements PacketListener {
     @Override
     @SuppressWarnings("ConstantValue")
     public void onPacketSend(PacketSendEvent event) {
-        if (event.getUser().getUUID() == null) return;
+        if (event.isCancelled()) return;
+        UUID userUuid = event.getUser().getUUID();
+        if (userUuid == null) return;
         if (event.getPacketType() == PacketType.Play.Server.SPAWN_ENTITY) {
-            handleSpawn(event);
+            handleSpawn(event, userUuid);
         } else if (event.getPacketType() == PacketType.Play.Server.DESTROY_ENTITIES) {
-            handleDestroy(event);
+            handleDestroy(event, userUuid);
         }
     }
 
-    private void handleSpawn(PacketSendEvent event) {
+    private void handleSpawn(PacketSendEvent event, UUID userUuid) {
         WrapperPlayServerSpawnEntity spawnPacket = new WrapperPlayServerSpawnEntity(event);
         int entityId = spawnPacket.getEntityId();
         EntityType type = spawnPacket.getEntityType();
-        UUID userUuid = event.getUser().getUUID();
 
         PLAYER_ENTITIES
                 .computeIfAbsent(userUuid, k -> new ConcurrentHashMap<>())
                 .put(entityId, type);
     }
 
-    private void handleDestroy(PacketSendEvent event) {
+    private void handleDestroy(PacketSendEvent event, UUID userUuid) {
         WrapperPlayServerDestroyEntities destroyPacket =
                 new WrapperPlayServerDestroyEntities(event);
-        UUID userUuid = event.getUser().getUUID();
         Map<Integer, EntityType> playerCache = PLAYER_ENTITIES.get(userUuid);
 
         if (playerCache != null) {

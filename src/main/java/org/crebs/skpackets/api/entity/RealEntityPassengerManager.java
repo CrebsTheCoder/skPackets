@@ -33,18 +33,18 @@ final class RealEntityPassengerManager {
 
     void update(Entity vehicle, Collection<WrapperEntity> passengers, boolean mount) {
         Map<Key, Mount> changed = new LinkedHashMap<>();
+        UUID vehicleId = vehicle.getUniqueId();
         for (WrapperEntity passenger : passengers) {
-            for (UUID viewer : passenger.getViewers()) {
-                Key key = new Key(viewer, vehicle.getUniqueId());
-                if (mount) {
-                    for (Key oldKey : Set.copyOf(byPassenger.getOrDefault(passenger.getEntityId(), Set.of()))) {
-                        Mount oldMount = mounts.get(oldKey);
-                        if (oldKey.viewer().equals(viewer) && !oldKey.equals(key)
-                                && detach(oldKey, oldMount, passenger)) {
-                            changed.put(oldKey, oldMount);
-                        }
-                    }
+            Set<UUID> viewers = passenger.getViewers();
+            if (mount) {
+                for (Key oldKey : Set.copyOf(byPassenger.getOrDefault(passenger.getEntityId(), Set.of()))) {
+                    if (oldKey.vehicle().equals(vehicleId) || !viewers.contains(oldKey.viewer())) continue;
+                    Mount oldMount = mounts.get(oldKey);
+                    if (detach(oldKey, oldMount, passenger)) changed.put(oldKey, oldMount);
                 }
+            }
+            for (UUID viewer : viewers) {
+                Key key = new Key(viewer, vehicleId);
                 Mount current = mounts.computeIfAbsent(key, ignored -> new Mount(vehicle, new LinkedHashMap<>()));
                 if (mount) {
                     current.passengers().put(passenger.getEntityId(), passenger);

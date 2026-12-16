@@ -94,8 +94,6 @@ public class EffDisplayedSkin extends Effect {
             return;
         }
 
-        Player[] viewers = viewersExpr != null ? viewersExpr.getAll(event) : new Player[0];
-
         if (viewersExpr == null) {
             for (Player target : targets) {
                 PlayerSkinManager.setGlobalSkin(target, newSkin, persistent);
@@ -103,9 +101,9 @@ public class EffDisplayedSkin extends Effect {
             return;
         }
 
+        var viewers = Arrays.asList(viewersExpr.getAll(event));
         for (Player target : targets) {
-            PlayerSkinManager.setSkinForViewers(
-                    target, Arrays.stream(viewers).toList(), newSkin, persistent);
+            PlayerSkinManager.setSkinForViewers(target, viewers, newSkin, persistent);
         }
     }
 

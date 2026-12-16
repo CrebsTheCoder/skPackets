@@ -43,10 +43,10 @@ Remember that these changes are client-side. A fake item isn't a real item, a fa
 
 - Paper **1.21.11+**
 - Skript **2.17.0+**
-- PacketEvents **2.14.0+**
+- PacketEvents **2.15.1+**
 - [SkBee](https://modrinth.com/plugin/skbee/versions) **3.26.0+** (optional, only needed for the NBT Compound hook)
 
-skPackets requires Java 21 or newer. Make sure you're running the Java version required by your Paper version and that your dependencies support the Minecraft version you're using.
+Paper 1.21.11 runs on Java 21 or newer. Paper 26.4 requires Java 25 and a Skript build with [26.4 support](https://github.com/SkriptLang/Skript/pull/8991).
 
 ---
 

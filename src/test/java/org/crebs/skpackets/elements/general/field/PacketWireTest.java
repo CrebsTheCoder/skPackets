@@ -25,17 +25,22 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 class PacketWireTest {
     static Stream<Arguments> bossBarVersionsAndActions() {
-        return Stream.of(ServerVersion.V_1_20_5, ServerVersion.V_1_21, ServerVersion.V_26_3)
+        return Stream.of(ServerVersion.V_1_20_5, ServerVersion.V_1_21, ServerVersion.V_1_21_11,
+                        ServerVersion.V_26_3, ServerVersion.V_26_4)
                 .flatMap(version -> Stream.of(WrapperPlayServerBossBar.Action.values()).map(action -> Arguments.of(version, action)));
     }
 
-    @ParameterizedTest @MethodSource("bossBarVersionsAndActions")
+    @ParameterizedTest
+    @MethodSource("bossBarVersionsAndActions")
     void bossBarActionsWriteAndReadWithAllOptionalFieldsOmitted(ServerVersion version, WrapperPlayServerBossBar.Action action) {
         var packet = (WrapperPlayServerBossBar) PacketCreationCoverageTest.create(PacketType.Play.Server.BOSS_BAR,
                 Map.of("uuid", new UUID(1, 2), "action", action.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')));
@@ -54,7 +59,8 @@ class PacketWireTest {
             assertEquals(1f, decoded.getHealth());
     }
 
-    @Test void documentedBossBarExampleWritesWithoutProvidingFlags() {
+    @Test
+    void documentedBossBarExampleWritesWithoutProvidingFlags() {
         var packet = (WrapperPlayServerBossBar) PacketCreationCoverageTest.create(PacketType.Play.Server.BOSS_BAR,
                 Map.of("uuid", new UUID(1, 2), "action", "add", "title", Component.text("Preparing your next quest"),
                         "health", 0.75, "color", ch.njol.skript.util.SkriptColor.DARK_PURPLE, "overlay", org.bukkit.boss.BarStyle.SOLID));
@@ -65,7 +71,8 @@ class PacketWireTest {
         assertTrue(decoded.getFlags().isEmpty());
     }
 
-    @Test void explicitBossBarFlagsOverrideDefaultsAndAreNotSharedBetweenPackets() {
+    @Test
+    void explicitBossBarFlagsOverrideDefaultsAndAreNotSharedBetweenPackets() {
         var packet = (WrapperPlayServerBossBar) PacketCreationCoverageTest.create(PacketType.Play.Server.BOSS_BAR,
                 Map.of("uuid", new UUID(1, 2), "action", "add", "flags", new String[]{"darken screen", "play boss music", "create world fog"}));
         var decoded = roundTripBossBar(packet, ServerVersion.V_26_3);
@@ -90,10 +97,13 @@ class PacketWireTest {
             decoded.read();
             assertEquals(0, buffer.readableBytes());
             return decoded;
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 
-    @BeforeAll static void initialize() {
+    @BeforeAll
+    static void initialize() {
         PacketEventsTestBootstrap.initialize();
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(Bukkit::getPluginManager).thenReturn(mock(PluginManager.class));
@@ -102,11 +112,13 @@ class PacketWireTest {
     }
 
     static Stream<Arguments> versionsAndHands() {
-        return Stream.of(ServerVersion.V_1_18, ServerVersion.V_1_19, ServerVersion.V_1_21, ServerVersion.V_26_3)
+        return Stream.of(ServerVersion.V_1_18, ServerVersion.V_1_19, ServerVersion.V_1_21,
+                        ServerVersion.V_1_21_11, ServerVersion.V_26_3, ServerVersion.V_26_4)
                 .flatMap(version -> Stream.of(InteractionHand.values()).map(hand -> Arguments.of(version, hand)));
     }
 
-    @ParameterizedTest @MethodSource("versionsAndHands")
+    @ParameterizedTest
+    @MethodSource("versionsAndHands")
     void useItemWritesExactBytesAndReadsBack(ServerVersion version, InteractionHand hand) {
         var packet = (WrapperPlayClientUseItem) PacketCreationCoverageTest.create(PacketType.Play.Client.USE_ITEM,
                 Map.of("hand", hand, "sequence", 300L, "yaw", 12.5d, "pitch", -4d));
@@ -131,10 +143,13 @@ class PacketWireTest {
             assertEquals(angles ? 12.5f : 0f, decoded.getYaw());
             assertEquals(angles ? -4f : 0f, decoded.getPitch());
             assertEquals(0, buffer.readableBytes());
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 
-    @Test void rawFallbackWritesOnlyTheProvidedPayloadAndCopiesIndependently() {
+    @Test
+    void rawFallbackWritesOnlyTheProvidedPayloadAndCopiesIndependently() {
         var packet = (PacketFieldRegistrar.RawPacket) PacketCreationCoverageTest.create(
                 PacketType.Play.Server.STOP_SOUND, Map.of("raw data", new Number[]{0, 255, 127}));
         var copy = new PacketFieldRegistrar.RawPacket(PacketType.Play.Server.STOP_SOUND, new Number[0]);
@@ -145,6 +160,8 @@ class PacketWireTest {
             copy.setBuffer(buffer);
             copy.write();
             assertArrayEquals(new byte[]{0, -1, 127}, ByteBufUtil.getBytes(buffer));
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 }

@@ -210,7 +210,7 @@ class PacketFieldSectionsTest {
         try (var skript = mockStatic(Skript.class)) {
             var node = new Config(new ByteArrayInputStream("camera id:\n    value: 1\n".getBytes(StandardCharsets.UTF_8)), "test.sk", true, true, ":").getMainNode();
             assertFalse(PacketFieldSections.parse(schema.accessors(), node, new HashMap<>(), "camera"));
-            skript.verify(() -> Skript.error(contains("does not support nested entries")));
+            skript.verify(() -> Skript.error(contains("doesn't take nested entries")));
         }
     }
 }

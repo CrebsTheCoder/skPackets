@@ -1,5 +1,6 @@
 package org.crebs.skpackets.elements.general.field;
 
+import org.crebs.skpackets.api.general.packet.PacketAccessManager;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import org.bukkit.Bukkit;
@@ -36,7 +37,7 @@ class PacketWrapperConstructionTest {
             if (schema.getAccessor("raw data") != null) continue;
             if (schema.constructor().getClass().getNestHost() != PacketFieldRegistrar.class) continue;
             var constructor = PacketConstructor.find(wrapper);
-            var methods = PacketReflection.methods(wrapper);
+            var methods = PacketAccessManager.methods(wrapper);
             tests.add(DynamicTest.dynamicTest(wrapper.getSimpleName(), () -> {
                 Map<String, Object> values = new HashMap<>();
                 for (var argument : constructor.arguments()) {

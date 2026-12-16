@@ -1,4 +1,4 @@
-// Inspired by ShaneBeee SkBee implementation of update checking, https://raw.githubusercontent.com/ShaneBeee/SkBee/refs/heads/master/src/main/java/com/shanebeestudios/skbee/api/util/update/UpdateChecker.java
+// based on SkBee's update checker by ShaneBeee: https://raw.githubusercontent.com/ShaneBeee/SkBee/refs/heads/master/src/main/java/com/shanebeestudios/skbee/api/util/update/UpdateChecker.java
 
 package org.crebs.skpackets.api.update;
 
@@ -52,7 +52,7 @@ public final class UpdateChecker implements Listener, AutoCloseable {
         if (started || closed) return;
         started = true;
         if (!plugin.getConfig().getBoolean("update-checker.enabled", true)) {
-            plugin.getLogger().info("Update checker disabled.");
+            plugin.getLogger().info("Update checks are off");
             return;
         }
         notifyOnJoin = plugin.getConfig().getBoolean("update-checker.notify-on-join", true);
@@ -66,13 +66,13 @@ public final class UpdateChecker implements Listener, AutoCloseable {
             ModrinthVersion latest = getLatestVersionFromModrinth();
             if (closed) return;
             if (latest == null) {
-                plugin.getLogger().info("No published version was found on Modrinth for the update check.");
+                plugin.getLogger().info("Couldn't find a release on Modrinth");
                 return;
             }
             Version version = latest.getUpdateVersion();
             int comparison = version.compareTo(new Version(currentVersion.trim().replaceFirst("^[vV]", "")));
             if (comparison <= 0) {
-                plugin.getLogger().info("No update needed (installed: " + currentVersion + ", latest: " + version + ").");
+                plugin.getLogger().info("skPackets is up to date (installed: " + currentVersion + ", latest: " + version + ").");
                 return;
             }
             availableVersion = latest;
@@ -87,7 +87,7 @@ public final class UpdateChecker implements Listener, AutoCloseable {
                 }
             }
         } catch (IOException | RuntimeException exception) {
-            if (!closed) plugin.getLogger().warning("Could not check for updates: " + exception.getMessage());
+            if (!closed) plugin.getLogger().warning("Couldn't check for updates: " + exception.getMessage());
         }
     }
 

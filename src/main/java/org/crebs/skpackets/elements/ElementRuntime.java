@@ -65,7 +65,9 @@ public final class ElementRuntime implements AutoCloseable {
                         .getEventManager()
                         .registerListener(new PlayerSkinListener(), PacketListenerPriority.NORMAL));
         if (plugin.getServer().getServerConfig().isProxyOnlineMode()) {
-            plugin.getServer().getPluginManager().registerEvents(new PlayerSkinRegistry(), plugin);
+            var skinRegistry = new PlayerSkinRegistry();
+            plugin.getServer().getPluginManager().registerEvents(skinRegistry, plugin);
+            plugin.getServer().getOnlinePlayers().forEach(skinRegistry::cacheSkinWhenReady);
         }
     }
 
@@ -76,6 +78,7 @@ public final class ElementRuntime implements AutoCloseable {
             PacketEvents.getAPI().getEventManager().unregisterListener(listener);
         }
         listeners.clear();
+        ChatSessionListener.clear();
         EntityTracker.clear();
         PlayerSkinRegistry.clear();
         GlowingEntityManager.clear();

@@ -81,7 +81,21 @@ class ExprFakeLivingEntityAttributeTest {
         expression.change(event,null,ChangeMode.SET);
         expression.change(event,new Object[0],ChangeMode.ADD);
         expression.change(event,new Object[]{"wrong"},ChangeMode.REMOVE);
+        expression.change(event, new Object[]{Double.NaN}, ChangeMode.SET);
         verifyNoInteractions(living,attribute);
+    }
+
+    @Test
+    void unknownAttribute() {
+        var attribute = mock(Attribute.class, withSettings().mockMaker(org.mockito.MockMakers.PROXY));
+        when(attribute.getKey()).thenReturn(new NamespacedKey("skpackets", "flying_speed"));
+        var living = mock(WrapperLivingEntity.class);
+        Probe expression = expression(attribute, 0, living);
+
+        assertArrayEquals(new Number[0], expression.read(event, new WrapperEntity[]{living}));
+        expression.change(event, new Object[]{3}, ChangeMode.SET);
+
+        verifyNoInteractions(living);
     }
 
     @Test

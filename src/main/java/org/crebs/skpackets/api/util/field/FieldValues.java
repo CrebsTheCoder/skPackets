@@ -129,7 +129,7 @@ public final class FieldValues {
                             "Can't set " + kind + " field '"
                                     + accessor.name()
                                     + "' to a value of type "
-                                    + newValue.getClass().getSimpleName()
+                                    + (newValue == null ? "null" : newValue.getClass().getSimpleName())
                                     + ". Expected: "
                                     + expected.getSimpleName());
                     continue;

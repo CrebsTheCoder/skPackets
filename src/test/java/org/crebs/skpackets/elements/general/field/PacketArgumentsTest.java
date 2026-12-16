@@ -9,6 +9,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -92,6 +94,10 @@ class PacketArgumentsTest {
             assertThrows(IllegalArgumentException.class, () -> PacketArguments.convert(bad, byte.class, "data"));
         assertThrows(IllegalArgumentException.class, () -> PacketArguments.convert(Long.MAX_VALUE, int.class, "count"));
         assertEquals(Long.MAX_VALUE, PacketArguments.convert(Long.MAX_VALUE, long.class, "id"));
+        assertEquals(Long.MIN_VALUE, PacketArguments.convert(BigInteger.valueOf(Long.MIN_VALUE), long.class, "id"));
+        assertEquals(5, PacketArguments.convert(new BigDecimal("5.00"), int.class, "count"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PacketArguments.convert(new BigDecimal("1.00000000000000000001"), int.class, "count"));
     }
 
     @Test void resourceKeysRoundTripWithoutLosingNamespace() {

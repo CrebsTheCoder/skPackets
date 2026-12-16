@@ -43,6 +43,33 @@ class DebugUtilTest {
         assertTrue(output.contains("readable: still available"), output);
     }
 
+    @Test
+    void nestedDebugValues() {
+        Object[] loop = new Object[1];
+        loop[0] = loop;
+        String output = DebugUtil.getDebugString(new Holder(List.of(new DisplayComponent(), loop)));
+
+        assertTrue(output.contains("text: hello"));
+        assertTrue(output.contains("[...]"));
+    }
+
+    @Test
+    void brokenIterable() {
+        String output = DebugUtil.getDebugString(new Object() {
+            public Iterable<?> getBroken() {
+                return () -> { throw new IllegalStateException("cannot iterate"); };
+            }
+            public String getReadable() { return "hi"; }
+        });
+
+        assertTrue(output.contains("broken: [Couldn't read field: java.lang.IllegalStateException: cannot iterate]"));
+        assertTrue(output.contains("readable: hi"));
+    }
+
+    private static class DisplayComponent {
+        public String getText() { return "hello"; }
+    }
+
     public static class Holder {
         private List<?> entries;
         Holder(List<?> entries) { this.entries = entries; }

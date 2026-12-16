@@ -116,8 +116,6 @@ public class FakeBaseEntityFieldRegistrar implements FieldRegistrar {
 
     public record CommonEntityData(int entityId, UUID uuid, @Nullable EntityMeta meta) {
         public static CommonEntityData extract(ConstructionContext<EntityType, ?> context) {
-            EntityType type = context.getKey();
-
             UUID uuid = context.getOptional("entity uuid", UUID.class);
             if (uuid == null) {
                 uuid = UUID.randomUUID();
@@ -125,10 +123,14 @@ public class FakeBaseEntityFieldRegistrar implements FieldRegistrar {
 
             EntityMeta meta = context.getOptional("entity meta data", EntityMeta.class);
             Number providedId = context.getOptional("entity id", Number.class);
-            int entityId =
-                    providedId == null
-                            ? EntityLib.get().getPlatform().nextEntityId()
-                            : providedId.intValue();
+            int entityId;
+            try {
+                entityId = providedId == null
+                        ? EntityLib.get().getPlatform().nextEntityId()
+                        : Math.toIntExact(org.crebs.skpackets.api.util.ConversionUtil.toLongExact(providedId));
+            } catch (ArithmeticException | NumberFormatException invalid) {
+                throw new IllegalArgumentException("Entity ID must be a 32-bit integer", invalid);
+            }
             return new CommonEntityData(entityId, uuid, meta);
         }
     }

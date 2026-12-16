@@ -10,6 +10,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.PluginManager;
@@ -24,7 +25,7 @@ import static org.mockito.Mockito.*;
 
 class FakeEquipmentManagerTest {
     @Test
-    void clearingOneViewersOverridePreservesOtherViewersEquipment() {
+    void resetAndDespawn() {
         PacketEventsTestBootstrap.initialize();
         World world = mock(World.class);
         Player first = viewer(world);
@@ -68,6 +69,11 @@ class FakeEquipmentManagerTest {
                 verify(forSecond).markForReEncode(true);
                 verify(wrappers.constructed().getLast()).setEquipment(argThat(entries ->
                         entries.size() == 1 && entries.getFirst().getItem() == encoded));
+
+                manager.onRemove(new EntityRemoveEvent(target, EntityRemoveEvent.Cause.DESPAWN));
+                PacketSendEvent afterRemoval = equipmentEvent(second);
+                manager.onPacketSend(afterRemoval);
+                verify(afterRemoval, never()).markForReEncode(true);
             }
         }
     }

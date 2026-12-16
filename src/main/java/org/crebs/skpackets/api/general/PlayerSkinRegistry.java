@@ -41,7 +41,10 @@ public class PlayerSkinRegistry implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
+        cacheSkinWhenReady(event.getPlayer());
+    }
+
+    public void cacheSkinWhenReady(Player player) {
         cacheSkin(player);
 
         if (!skins.containsKey(player.getUniqueId())) {

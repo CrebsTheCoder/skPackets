@@ -20,13 +20,24 @@
  */
 package org.crebs.skpackets.api.util;
 
+import ch.njol.skript.aliases.ItemType;
+import com.github.retrooper.packetevents.protocol.ProtocolVersion;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
+import com.github.retrooper.packetevents.protocol.entity.data.EntityDataType;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityType;
+import com.github.retrooper.packetevents.protocol.item.ItemStack;
+import com.github.retrooper.packetevents.protocol.world.Location;
+import com.github.retrooper.packetevents.resources.ResourceLocation;
+import com.github.retrooper.packetevents.util.Vector3d;
+import com.github.retrooper.packetevents.util.Vector3i;
+import net.kyori.adventure.text.Component;
+import org.bukkit.NamespacedKey;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class DebugUtil {
 
@@ -37,7 +48,8 @@ public class DebugUtil {
         @Override protected List<Method> computeValue(Class<?> type) {
             return Arrays.stream(type.getDeclaredMethods())
                     .filter(method -> !method.isAnnotationPresent(Deprecated.class))
-                    .filter(method -> method.getParameterCount() == 0)
+                    .filter(method -> method.getParameterCount() == 0 && method.getReturnType() != void.class)
+                    .filter(method -> !Modifier.isStatic(method.getModifiers()) && !method.isBridge() && !method.isSynthetic())
                     .filter(method -> method.getName().startsWith("get") || method.getName().startsWith("is"))
                     .filter(method -> !method.getName().contains("Handle")
                             && !method.getName().contains("copy")
@@ -69,17 +81,16 @@ public class DebugUtil {
 
         for (Method method : GETTERS.get(obj.getClass())) {
             String name = cleanFieldName(method.getName());
-            Object value;
+            int start = output.length();
             try {
-                value = method.invoke(obj);
-            } catch (IllegalAccessException | InvocationTargetException failure) {
+                processValue(name, method.invoke(obj), depth, output);
+            } catch (ReflectiveOperationException | RuntimeException failure) {
                 Throwable cause = failure instanceof InvocationTargetException invocation
                         ? invocation.getCause() : failure;
+                output.setLength(start);
                 output.append(INDENT_STEP.repeat(depth)).append(name)
                         .append(": [Couldn't read field: ").append(cause).append("]\n");
-                continue;
             }
-            processValue(name, value, depth, output);
         }
     }
 
@@ -87,29 +98,11 @@ public class DebugUtil {
             String fieldName, Object value, int depth, StringBuilder output) {
         String indent = INDENT_STEP.repeat(depth);
 
-        if (value == null) {
-            output.append(indent).append(fieldName).append(": <none>\n");
-            return;
-        }
-
-        if (value instanceof Optional<?> optional) {
-            processValue(fieldName, optional.orElse(null), depth, output);
-            return;
-        }
+        value = unwrap(value);
 
         if (value instanceof Map<?, ?> map) {
-            if (map.isEmpty()) {
-                output.append(indent).append(fieldName).append(": <empty map>\n");
-            } else if (depth >= MAX_DEPTH) {
-                output.append(indent).append(fieldName).append(": ").append(map).append("\n");
-            } else {
-                output.append(indent).append(fieldName).append(":\n");
-                for (Map.Entry<?, ?> entry : map.entrySet()) {
-                    String entryName = valueToString(entry.getKey());
-                    processValue(entryName, entry.getValue(), depth + 1, output);
-                }
-            }
-        } else if (value instanceof Iterable<?> || value.getClass().isArray()) {
+            appendMap(indent, fieldName, map, depth, output);
+        } else if (value != null && (value instanceof Iterable<?> || value.getClass().isArray())) {
             appendList(fieldName, value, depth, output);
         } else if (depth < MAX_DEPTH && !isSimpleValue(value)) {
             output.append(indent).append(fieldName).append(":\n");
@@ -120,36 +113,46 @@ public class DebugUtil {
         }
     }
 
-    private static void appendList(String name, Object value, int depth, StringBuilder output) {
-        List<?> list;
-        if (value instanceof List<?> values) {
-            list = values;
+    private static void appendMap(String indent, String name, Map<?, ?> map, int depth, StringBuilder output) {
+        output.append(indent).append(name).append(':');
+        if (map.isEmpty()) {
+            output.append(" <empty map>\n");
+        } else if (depth >= MAX_DEPTH) {
+            output.append(' ').append(valueToString(map)).append('\n');
         } else {
-            List<Object> entries = new ArrayList<>();
-            if (value instanceof Iterable<?> iterable) {
-                iterable.forEach(entries::add);
-            } else {
-                int length = Array.getLength(value);
-                for (int i = 0; i < length; i++) {
-                    entries.add(Array.get(value, i));
-                }
+            output.append('\n');
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                processValue(valueToString(entry.getKey()), entry.getValue(), depth + 1, output);
             }
-            list = entries;
         }
+    }
 
+    private static void appendList(String name, Object value, int depth, StringBuilder output) {
+        List<?> list = asList(value);
         String indent = INDENT_STEP.repeat(depth);
         output.append(indent).append(name).append(':');
         if (list.isEmpty()) {
             output.append(" <empty list>\n");
-        } else if (list.stream().anyMatch(EntityData.class::isInstance)) {
+            return;
+        }
+
+        boolean compact = true;
+        boolean metadata = false;
+        for (Object item : list) {
+            if (item instanceof EntityData<?>) {
+                metadata = true;
+                break;
+            }
+            compact &= depth >= MAX_DEPTH || isSimpleValue(item);
+        }
+        if (metadata) {
             output.append('\n');
             for (Object item : list) {
                 output.append(indent).append(INDENT_STEP);
                 appendMetadataEntry(item, output);
             }
-        } else if (depth >= MAX_DEPTH || list.stream().allMatch(DebugUtil::isSimpleValue)) {
-            output.append(" [").append(list.stream().map(DebugUtil::valueToString)
-                    .collect(Collectors.joining(", "))).append("]\n");
+        } else if (compact) {
+            output.append(' ').append(valueToString(list)).append('\n');
         } else {
             output.append('\n');
             int index = 0;
@@ -157,6 +160,21 @@ public class DebugUtil {
                 processValue("- " + index++, item, depth + 1, output);
             }
         }
+    }
+
+    private static List<?> asList(Object value) {
+        if (value instanceof List<?> list) return list;
+        if (value instanceof Iterable<?> iterable) {
+            List<Object> entries = new ArrayList<>();
+            iterable.forEach(entries::add);
+            return entries;
+        }
+        int length = Array.getLength(value);
+        List<Object> entries = new ArrayList<>(length);
+        for (int i = 0; i < length; i++) {
+            entries.add(Array.get(value, i));
+        }
+        return entries;
     }
 
     private static String cleanFieldName(String methodName) {
@@ -182,52 +200,67 @@ public class DebugUtil {
     }
 
     private static boolean isSimpleValue(Object value) {
-        if (value == null) {
-            return true;
-        }
-        Class<?> cls = value.getClass();
-
-        if (cls.isPrimitive()
-                || cls == String.class
+        return value == null
+                || value instanceof String
                 || value instanceof Number
                 || value instanceof Boolean
+                || value instanceof Character
                 || value instanceof UUID
-                || cls.isEnum()) {
-            return true;
-        }
-
-        String className = cls.getName();
-        return className.contains("Component")
-                || className.endsWith("EntityType")
-                || className.endsWith("EntityDataType")
-                || className.endsWith("EntityPose")
-                || className.endsWith("Vector3d")
-                || className.endsWith("Vector3i")
-                || className.endsWith("Location")
-                || className.endsWith("ItemStack")
-                || className.endsWith("ProtocolVersion")
-                || className.endsWith("ItemType")
-                || className.endsWith("ResourceLocation")
-                || className.endsWith("NamespacedKey");
+                || value instanceof Enum<?>
+                || value instanceof Component
+                || value instanceof EntityType
+                || value instanceof EntityDataType<?>
+                || value instanceof Vector3d
+                || value instanceof Vector3i
+                || value instanceof Location
+                || value instanceof org.bukkit.Location
+                || value instanceof ItemStack
+                || value instanceof org.bukkit.inventory.ItemStack
+                || value instanceof ProtocolVersion
+                || value instanceof ItemType
+                || value instanceof com.github.retrooper.packetevents.protocol.item.type.ItemType
+                || value instanceof ResourceLocation
+                || value instanceof NamespacedKey;
     }
 
     private static String valueToString(Object value) {
+        return valueToString(value, MAX_DEPTH);
+    }
+
+    private static Object unwrap(Object value) {
+        while (value instanceof Optional<?> optional) {
+            value = optional.orElse(null);
+        }
+        return value;
+    }
+
+    private static String valueToString(Object value, int remainingDepth) {
+        value = unwrap(value);
         return switch (value) {
             case null -> "<none>";
-            case Optional<?> optional -> optional.map(DebugUtil::valueToString).orElse("<none>");
             case Enum<?> anEnum -> anEnum.name().toLowerCase(Locale.ENGLISH).replace("_", " ");
-            default -> {
-                if (value.getClass().isArray()) {
-                    List<String> list = new ArrayList<>();
-                    int len = Array.getLength(value);
-                    for (int i = 0; i < len; i++) {
-                        list.add(valueToString(Array.get(value, i)));
-                    }
-                    yield "[" + String.join(", ", list) + "]";
+            case Map<?, ?> map -> {
+                if (remainingDepth == 0) yield "{...}";
+                StringJoiner entries = new StringJoiner(", ", "{", "}");
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    entries.add(valueToString(entry.getKey(), remainingDepth - 1)
+                            + "=" + valueToString(entry.getValue(), remainingDepth - 1));
                 }
-                yield value.toString();
+                yield entries.toString();
             }
+            case Collection<?> collection -> compactList(collection, remainingDepth);
+            default -> value.getClass().isArray()
+                    ? compactList(asList(value), remainingDepth) : value.toString();
         };
+    }
+
+    private static String compactList(Iterable<?> values, int remainingDepth) {
+        if (remainingDepth == 0) return "[...]";
+        StringJoiner entries = new StringJoiner(", ", "[", "]");
+        for (Object entry : values) {
+            entries.add(valueToString(entry, remainingDepth - 1));
+        }
+        return entries.toString();
     }
 
     private static void appendMetadataEntry(Object data, StringBuilder builder) {
@@ -237,7 +270,7 @@ public class DebugUtil {
         }
 
         if (!(data instanceof EntityData<?> metadata)) {
-            builder.append("Unknown metadata entry: ").append(data).append("\n");
+            builder.append("Unknown metadata entry: ").append(valueToString(data)).append("\n");
             return;
         }
 

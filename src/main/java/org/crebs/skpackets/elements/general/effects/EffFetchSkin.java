@@ -113,7 +113,7 @@ public class EffFetchSkin extends AsyncEffect {
 
     @Override
     public String toString(@Nullable Event event, boolean debug) {
-        String name = this.nameExpr.getSingle(event);
+        String name = this.nameExpr.toString(event, debug);
         String store = this.expression.toString(event, debug);
         return String.format("fetch skin for %s into %s", name, store);
     }

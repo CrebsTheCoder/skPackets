@@ -32,9 +32,11 @@ import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.shanebeee.skr.Registration;
 import org.bukkit.event.Event;
+import org.crebs.skpackets.SkPackets;
 import org.crebs.skpackets.api.util.field.FieldSchema;
 import org.crebs.skpackets.api.util.field.FieldSections;
 import org.crebs.skpackets.elements.general.field.PacketFieldRegistry;
+import org.crebs.skpackets.elements.team.PacketTeam;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -149,6 +151,9 @@ public class SecExprNewPacket extends SectionExpression<PacketWrapper<?>> {
     protected PacketWrapper<?> @Nullable [] get(Event event) {
         try {
             PacketWrapper<?> packet = createPacket(event);
+            if (packet instanceof PacketTeam team) {
+                SkPackets.getInstance().getPacketTeams().track(team);
+            }
             return packet == null ? new PacketWrapper[0] : new PacketWrapper[] {packet};
         } catch (IllegalArgumentException | IllegalStateException ex) {
             error(ex.getMessage());

@@ -10,6 +10,7 @@ import org.mockito.MockedStatic;
 
 import java.lang.reflect.Field;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.MockMakers.INLINE;
 import static org.mockito.Mockito.*;
 
@@ -40,6 +41,17 @@ class EffFetchSkinTest {
             effect(name, destination).execute(event);
             verifyNoInteractions(destination);
         }
+    }
+
+    @Test
+    void testToString() throws Exception {
+        Expression<String> name = mock(Expression.class);
+        Expression<?> destination = mock(Expression.class);
+        when(name.toString(null, false)).thenReturn("{_name}");
+        when(destination.toString(null, false)).thenReturn("{_skin}");
+
+        assertEquals("fetch skin for {_name} into {_skin}", effect(name, destination).toString(null, false));
+        verify(name, never()).getSingle(null);
     }
 
     private EffFetchSkin effect(Expression<?> name, Expression<?> destination) throws Exception {

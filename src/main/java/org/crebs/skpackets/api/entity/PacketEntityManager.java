@@ -91,7 +91,6 @@ public final class PacketEntityManager implements Listener, AutoCloseable {
         checkThread();
         Objects.requireNonNull(location.getWorld(), "Use a location with a world");
         location.checkFinite();
-        entity.setWorld(location.getWorld().getName());
         Set<UUID> ids = new HashSet<>();
         for (Player viewer : viewers) {
             if (viewer.isOnline()) {
@@ -106,14 +105,32 @@ public final class PacketEntityManager implements Listener, AutoCloseable {
             throw new IllegalArgumentException(
                     "Entity ID is already in use: " + entity.getEntityId());
         }
+        if (byUuid.containsKey(entity.getUuid())) {
+            throw new IllegalArgumentException("Entity UUID is already in use: " + entity.getUuid());
+        }
+        entity.setWorld(location.getWorld().getName());
         Tracked tracked = new Tracked(entity, chunk(location), persistent, ids);
         entities.put(entity.getEntityId(), tracked);
         byUuid.put(entity.getUuid(), entity);
         byChunk.computeIfAbsent(tracked.chunk(), ignored -> new HashSet<>()).add(entity.getEntityId());
         for (UUID id : ids) indexViewer(id, entity.getEntityId());
-        entity.spawn(SpigotConversionUtil.fromBukkitLocation(location));
-        for (Player viewer : viewers) {
-            show(tracked, viewer);
+        try {
+            entity.spawn(SpigotConversionUtil.fromBukkitLocation(location));
+            for (Player viewer : viewers) {
+                show(tracked, viewer);
+            }
+        } catch (RuntimeException | Error failure) {
+            try {
+                forget(tracked);
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != failure) failure.addSuppressed(cleanupFailure);
+            }
+            try {
+                entity.remove();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != failure) failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
         }
         return entity;
     }

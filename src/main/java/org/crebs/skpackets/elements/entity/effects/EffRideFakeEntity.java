@@ -20,6 +20,7 @@
  */
 package org.crebs.skpackets.elements.entity.effects;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser;
@@ -34,6 +35,8 @@ import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 
 public class EffRideFakeEntity extends Effect {
 
@@ -101,7 +104,14 @@ public class EffRideFakeEntity extends Effect {
         if (vehicle instanceof WrapperEntity fakeVehicle) {
             for (WrapperEntity passenger : passengers) {
                 if (mount) {
+                    WrapperEntity oldVehicle = passenger.getRiding();
+                    if (oldVehicle == fakeVehicle) continue;
+                    if (wouldCreateCycle(passenger, fakeVehicle)) {
+                        Skript.error("A fake entity can't ride itself or one of its own passengers");
+                        continue;
+                    }
                     org.crebs.skpackets.SkPackets.getInstance().getPacketEntities().removeRealPassenger(passenger);
+                    if (oldVehicle != null) oldVehicle.removePassenger(passenger);
                     fakeVehicle.addPassenger(passenger);
                 } else {
                     fakeVehicle.removePassenger(passenger);
@@ -114,6 +124,14 @@ public class EffRideFakeEntity extends Effect {
             org.crebs.skpackets.SkPackets.getInstance().getPacketEntities()
                     .updateRealPassengers(realVehicle, Arrays.asList(passengers), mount);
         }
+    }
+
+    private static boolean wouldCreateCycle(WrapperEntity passenger, WrapperEntity vehicle) {
+        var seen = Collections.newSetFromMap(new IdentityHashMap<WrapperEntity, Boolean>());
+        for (WrapperEntity current = vehicle; current != null; current = current.getRiding()) {
+            if (current == passenger || !seen.add(current)) return true;
+        }
+        return false;
     }
 
     @Override

@@ -7,10 +7,12 @@ import me.tofaa.entitylib.meta.Metadata;
 import me.tofaa.entitylib.wrapper.WrapperEntity;
 import net.kyori.adventure.text.Component;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
 import org.crebs.skpackets.api.entity.metadata.PacketEntityField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,9 +94,20 @@ class PacketEntityMetadataValuesTest {
         when(entity.getEntityType()).thenReturn(EntityTypes.TEXT_DISPLAY);
         PacketEntityField.TELEPORT_DURATION.set(entity, 59);
         verify(entity).setMetadata(MetaFields.Display.POS_ROT_INTERPOLATION_DURATION, 59);
-        for (Number value : new Number[]{-1, 60, 1.5, Double.POSITIVE_INFINITY})
+        for (Number value : new Number[]{-1, 60, 1.5, Double.POSITIVE_INFINITY,
+                new BigDecimal("1.00000000000000000001")})
             assertThrows(IllegalArgumentException.class,
                     () -> PacketEntityField.TELEPORT_DURATION.set(entity, value));
+    }
+
+    @Test
+    void extremeRotations() {
+        when(entity.getEntityType()).thenReturn(EntityTypes.TEXT_DISPLAY);
+        PacketEntityField.LEFT_ROTATION.set(entity, new Quaternionf(Float.MAX_VALUE, 0, 0, 0));
+        PacketEntityField.LEFT_ROTATION.set(entity, new Quaternionf(Float.MIN_VALUE, 0, 0, 0));
+        verify(entity, times(2)).setMetadata(eq(MetaFields.Display.LEFT_ROTATION),
+                argThat(value -> value.getX() == 1 && value.getY() == 0
+                        && value.getZ() == 0 && value.getW() == 0));
     }
 
     @Test

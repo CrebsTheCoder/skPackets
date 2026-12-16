@@ -88,33 +88,28 @@ public class ExprFakeLivingEntityAttribute extends PropertyExpression<WrapperEnt
     @Override
     protected Number[] get(Event event, WrapperEntity[] source) {
         Attribute bukkitAttr = this.attributeExpr.getSingle(event);
-        if (bukkitAttr == null) {
+        if (bukkitAttr == null || source.length == 0) {
             return new Number[0];
         }
+        var protocolAttribute = Attributes.getByName(bukkitAttr.getKey().asString());
+        if (protocolAttribute == null) return new Number[0];
 
         List<Number> values = new ArrayList<>(source.length);
         for (WrapperEntity entity : source) {
-            Number value = getAttributeValue(entity, bukkitAttr);
-            if (value != null) {
-                values.add(value);
+            if (entity instanceof WrapperLivingEntity living) {
+                values.add(currentValue(living, protocolAttribute));
             }
         }
 
         return values.toArray(Number[]::new);
     }
 
-    private @Nullable Number getAttributeValue(WrapperEntity entity, Attribute bukkitAttr) {
-        if (entity instanceof WrapperLivingEntity livingFake) {
-            com.github.retrooper.packetevents.protocol.attribute.Attribute peAttr =
-                    Attributes.getByName(bukkitAttr.getKey().asString());
-
-            return livingFake.getAttributes().getProperties().stream()
-                    .filter(prop -> prop.getAttribute() == peAttr)
-                    .findFirst()
-                    .map(Property::getValue)
-                    .orElse(peAttr.getDefaultValue());
+    private static double currentValue(WrapperLivingEntity entity,
+            com.github.retrooper.packetevents.protocol.attribute.Attribute attribute) {
+        for (Property property : entity.getAttributes().getProperties()) {
+            if (property.getAttribute() == attribute) return property.getValue();
         }
-        return null;
+        return attribute.getDefaultValue();
     }
 
     @Override
@@ -147,34 +142,22 @@ public class ExprFakeLivingEntityAttribute extends PropertyExpression<WrapperEnt
                 return;
             }
             deltaValue = newNumber.doubleValue();
+            if (!Double.isFinite(deltaValue)) return;
         }
 
+        var protocolAttribute = Attributes.getByName(bukkitAttr.getKey().asString());
+        if (protocolAttribute == null) return;
         for (WrapperEntity entity : entities) {
             if (entity instanceof WrapperLivingEntity livingFake) {
-                com.github.retrooper.packetevents.protocol.attribute.Attribute peAttr =
-                        Attributes.getByName(bukkitAttr.getKey().asString());
-
-                double currentValue =
-                        livingFake.getAttributes().getProperties().stream()
-                                .filter(prop -> prop.getAttribute() == peAttr)
-                                .findFirst()
-                                .map(Property::getValue)
-                                .orElse(peAttr.getDefaultValue());
-
-                switch (mode) {
-                    case SET -> livingFake.getAttributes().setAttribute(peAttr, deltaValue);
-                    case ADD ->
-                            livingFake
-                                    .getAttributes()
-                                    .setAttribute(peAttr, currentValue + deltaValue);
-                    case REMOVE ->
-                            livingFake
-                                    .getAttributes()
-                                    .setAttribute(peAttr, currentValue - deltaValue);
-                    case RESET ->
-                            livingFake
-                                    .getAttributes()
-                                    .setAttribute(peAttr, peAttr.getDefaultValue());
+                double result = switch (mode) {
+                    case SET -> deltaValue;
+                    case ADD -> currentValue(livingFake, protocolAttribute) + deltaValue;
+                    case REMOVE -> currentValue(livingFake, protocolAttribute) - deltaValue;
+                    case RESET -> protocolAttribute.getDefaultValue();
+                    default -> Double.NaN;
+                };
+                if (Double.isFinite(result)) {
+                    livingFake.getAttributes().setAttribute(protocolAttribute, result);
                 }
             }
         }

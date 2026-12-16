@@ -154,7 +154,33 @@ class EntityEffectsTest {
             }
             else verify(vehicle).removePassenger(passenger);
         }
+        if (pattern == 0) verify(vehicle, times(2)).getRiding();
         verifyNoMoreInteractions(vehicle);
+    }
+
+    @Test
+    void changeVehicle() {
+        WrapperEntity oldVehicle = mock(WrapperEntity.class);
+        WrapperEntity newVehicle = mock(WrapperEntity.class);
+        WrapperEntity passenger = mock(WrapperEntity.class);
+        when(passenger.getRiding()).thenReturn(oldVehicle, newVehicle);
+        Expression<?>[] inputs = {input(passenger), input(newVehicle)};
+        var effect = new EffRideFakeEntity();
+        assertTrue(effect.init(inputs, 0, Kleenean.FALSE, new ParseResult("", inputs)));
+        SkPackets plugin = mock(SkPackets.class);
+        PacketEntityManager manager = mock(PacketEntityManager.class);
+        when(plugin.getPacketEntities()).thenReturn(manager);
+
+        try (var staticPlugin = mockStatic(SkPackets.class)) {
+            staticPlugin.when(SkPackets::getInstance).thenReturn(plugin);
+            effect.execute(event);
+            effect.execute(event);
+        }
+
+        var order = inOrder(oldVehicle, newVehicle);
+        order.verify(oldVehicle).removePassenger(passenger);
+        order.verify(newVehicle).addPassenger(passenger);
+        verify(newVehicle).addPassenger(passenger);
     }
 
     @Test

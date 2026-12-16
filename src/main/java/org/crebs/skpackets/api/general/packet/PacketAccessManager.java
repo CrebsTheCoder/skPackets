@@ -57,8 +57,11 @@ public final class PacketAccessManager {
         return ACCESS.get(method.getDeclaringClass()).readers.computeIfAbsent(method, key -> {
             MethodHandle handle = unreflect(key).asType(MethodType.methodType(Object.class, Object.class));
             return target -> {
-                try { return (Object) handle.invokeExact(target); }
-                catch (Throwable failure) { throw failure("Couldn't access PacketEvents field: " + key.getName(), failure); }
+                try {
+                    return (Object) handle.invokeExact(target);
+                } catch (Throwable cause) {
+                    throw accessFailure("Couldn't access PacketEvents field: " + key.getName(), cause);
+                }
             };
         });
     }
@@ -70,8 +73,11 @@ public final class PacketAccessManager {
         return ACCESS.get(method.getDeclaringClass()).writers.computeIfAbsent(method, key -> {
             MethodHandle handle = unreflect(key).asType(MethodType.methodType(void.class, Object.class, Object.class));
             return (target, value) -> {
-                try { handle.invokeExact(target, value); }
-                catch (Throwable failure) { throw failure("Couldn't access PacketEvents field: " + key.getName(), failure); }
+                try {
+                    handle.invokeExact(target, value);
+                } catch (Throwable cause) {
+                    throw accessFailure("Couldn't access PacketEvents field: " + key.getName(), cause);
+                }
             };
         });
     }
@@ -87,8 +93,11 @@ public final class PacketAccessManager {
                 throw new IllegalStateException("Couldn't access PacketEvents constructor: " + key, exception);
             }
             return arguments -> {
-                try { return (Object) handle.invokeExact(arguments); }
-                catch (Throwable failure) { throw failure("Couldn't build PacketEvents object: " + key, failure); }
+                try {
+                    return (Object) handle.invokeExact(arguments);
+                } catch (Throwable cause) {
+                    throw accessFailure("Couldn't build PacketEvents object: " + key, cause);
+                }
             };
         });
     }
@@ -129,7 +138,7 @@ public final class PacketAccessManager {
         }
     }
 
-    private static IllegalArgumentException failure(String message, Throwable cause) {
+    private static IllegalArgumentException accessFailure(String message, Throwable cause) {
         if (cause instanceof Error error) throw error;
         return new IllegalArgumentException(message, cause);
     }

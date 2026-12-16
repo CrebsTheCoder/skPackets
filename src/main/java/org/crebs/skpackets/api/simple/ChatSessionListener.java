@@ -33,23 +33,25 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.Action.INITIALIZE_CHAT;
+
 public class ChatSessionListener implements PacketListener {
 
     private static final Map<UUID, RemoteChatSession> sessions = new ConcurrentHashMap<>();
 
     @Override
     public void onPacketSend(PacketSendEvent event) {
-        if (!event.getPacketType().equals(PacketType.Play.Server.PLAYER_INFO_UPDATE)) {
+        if (event.isCancelled() || event.getPacketType() != PacketType.Play.Server.PLAYER_INFO_UPDATE) {
             return;
         }
 
         WrapperPlayServerPlayerInfoUpdate packet = new WrapperPlayServerPlayerInfoUpdate(event);
+        if (!packet.getActions().contains(INITIALIZE_CHAT)) return;
         for (PlayerInfo entry : packet.getEntries()) {
-            if (entry.getChatSession() == null) {
-                continue;
-            }
-
-            sessions.put(entry.getGameProfile().getUUID(), entry.getChatSession());
+            UUID ownerId = entry.getGameProfile().getUUID();
+            RemoteChatSession session = entry.getChatSession();
+            if (session == null) sessions.remove(ownerId);
+            else sessions.put(ownerId, session);
         }
     }
 
@@ -64,5 +66,9 @@ public class ChatSessionListener implements PacketListener {
 
     public static @Nullable RemoteChatSession getChatSession(UUID ownerId) {
         return ownerId == null ? null : sessions.get(ownerId);
+    }
+
+    public static void clear() {
+        sessions.clear();
     }
 }

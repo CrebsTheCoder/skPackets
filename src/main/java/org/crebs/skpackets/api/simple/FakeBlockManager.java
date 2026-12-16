@@ -97,17 +97,20 @@ public final class FakeBlockManager extends PacketListenerAbstract
             boolean visible = visible(viewer, chunk);
             Map<Position, Integer> updates = visible ? new HashMap<>() : null;
             for (Position position : group.getValue()) {
-                Fake previous = entries.put(position, fake);
+                Fake previous = persistent || visible
+                        ? entries.put(position, fake) : entries.remove(position);
                 if (watched != null) {
                     if (persistent) watched.add(position);
                     else watched.remove(position);
                 }
                 if (visible && (!persistent || !fake.equals(previous))) updates.put(position, fake.stateId());
             }
+            if (entries.isEmpty()) chunks.remove(chunk);
             if (watched != null && watched.isEmpty()) watchedChunks.remove(chunk);
             if (updates != null && !updates.isEmpty()) changes.put(chunk, updates);
         }
         if (watchedChunks != null && watchedChunks.isEmpty()) overrides.remove(id);
+        prune(id);
         sendChanges(viewer, changes);
     }
 

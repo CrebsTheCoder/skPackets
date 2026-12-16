@@ -15,6 +15,7 @@ import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
+import org.crebs.skpackets.api.util.ConversionUtil;
 import org.joml.Quaternionf;
 
 import java.util.Arrays;
@@ -359,16 +360,7 @@ public enum PacketEntityField {
                                 finiteFloat(v.getY()),
                                 finiteFloat(v.getZ()));
                     }
-                    case QUATERNION -> {
-                        Quaternionf q = (Quaternionf) value;
-                        if (!q.isFinite() || q.lengthSquared() == 0) {
-                            throw new IllegalArgumentException(
-                                    "Use a finite quaternion that isn't zero");
-                        }
-                        Quaternionf normalized = new Quaternionf(q).normalize();
-                        yield new Quaternion4f(
-                                normalized.x, normalized.y, normalized.z, normalized.w);
-                    }
+                    case QUATERNION -> normalizeQuaternion((Quaternionf) value);
                     case ITEM -> SpigotConversionUtil.fromBukkitItemStack((ItemStack) value);
                     case BLOCK -> SpigotConversionUtil.fromBukkitBlockData((BlockData) value);
                     case BILLBOARD -> enumValue(BillboardConstraints.class, (String) value);
@@ -398,9 +390,22 @@ public enum PacketEntityField {
         }
     }
 
+    private static Quaternion4f normalizeQuaternion(Quaternionf quaternion) {
+        double x = quaternion.x;
+        double y = quaternion.y;
+        double z = quaternion.z;
+        double w = quaternion.w;
+        double length = Math.sqrt(x * x + y * y + z * z + w * w);
+        if (!Double.isFinite(length) || length == 0) {
+            throw new IllegalArgumentException("Use a finite quaternion that isn't zero");
+        }
+        return new Quaternion4f((float) (x / length), (float) (y / length),
+                (float) (z / length), (float) (w / length));
+    }
+
     private Object normalize(Object value) {
         if (value instanceof ch.njol.skript.util.Timespan time && valueType == Number.class)
-            return org.crebs.skpackets.api.util.ConversionUtil.toTicks(time);
+            return ConversionUtil.toTicks(time);
         if (value instanceof ch.njol.skript.aliases.ItemType item && kind == Kind.ITEM)
             return item.getRandom();
         if (value instanceof ch.njol.skript.util.Color color
@@ -439,7 +444,7 @@ public enum PacketEntityField {
         Object value = get(entity);
         Class<?> type = metaValueType();
         if (type == ch.njol.skript.util.Timespan.class)
-            return org.crebs.skpackets.api.util.ConversionUtil.toTimespan(
+            return ConversionUtil.toTimespan(
                     ((Number) value).longValue());
         if (type == ch.njol.skript.util.Color.class)
             return ch.njol.skript.util.ColorRGB.fromBukkitColor(
@@ -470,16 +475,18 @@ public enum PacketEntityField {
     }
 
     private int integer(Number value) {
-        double number = value.doubleValue();
         boolean color = this == BACKGROUND_COLOR || this == GLOW_COLOR;
         long max = color ? 0xffffffffL : Integer.MAX_VALUE;
-        if (!Double.isFinite(number)
-                || number != Math.rint(number)
-                || number < Integer.MIN_VALUE
-                || number > max) {
+        long number;
+        try {
+            number = ConversionUtil.toLongExact(value);
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            throw new IllegalArgumentException(aliases.getFirst() + " needs a 32-bit integer", invalid);
+        }
+        if (number < Integer.MIN_VALUE || number > max) {
             throw new IllegalArgumentException(aliases.getFirst() + " needs a 32-bit integer");
         }
-        int result = (int) value.longValue();
+        int result = (int) number;
         if (this == TELEPORT_DURATION && (result < 0 || result > 59)) {
             throw new IllegalArgumentException("Teleport duration must be 0 to 59 ticks");
         }

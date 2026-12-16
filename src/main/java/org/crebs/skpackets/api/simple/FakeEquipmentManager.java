@@ -17,7 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -225,7 +225,7 @@ public final class FakeEquipmentManager extends PacketListenerAbstract
     public void onWorld(PlayerChangedWorldEvent event) { refresh(event.getPlayer()); }
 
     @EventHandler
-    public void onDeath(EntityDeathEvent event) {
+    public void onRemove(EntityRemoveEvent event) {
         if (!(event.getEntity() instanceof Player)) forgetTargets(Set.of(event.getEntity().getUniqueId()));
     }
 

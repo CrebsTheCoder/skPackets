@@ -86,6 +86,7 @@ public class EntityTracker implements PacketListener {
     @Override
     @SuppressWarnings("ConstantValue")
     public void onPacketSend(PacketSendEvent event) {
+        if (event.isCancelled()) return;
         UUID userUuid = event.getUser().getUUID();
         if (userUuid == null) return;
         if (event.getPacketType() == PacketType.Play.Server.SPAWN_ENTITY) {
